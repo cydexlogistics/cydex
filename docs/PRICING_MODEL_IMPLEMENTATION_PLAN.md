@@ -124,6 +124,7 @@ Orders taken on WhatsApp are logged by an admin after delivery (**Admin → Orde
 ## Rider radius (5 km)
 
 - **A rider only sees, and can only accept, orders whose pickup** (the vendor's store) **is within 5 km of their live location.**
+- **Which orders are open to riders:** paid delivery orders with no rider yet, from the moment the vendor **accepts** (riders can accept while it's being prepared; "ready" is no longer a step riders wait for), and Cydex Express and rider requests once they go live at `ready_for_pickup`. Set in `rider_open_statuses()`, migration [`20261205500000_new_order_flow.sql`](../supabase/migrations/20261205500000_new_order_flow.sql). See [ORDER_FLOW.md → Statuses](ORDER_FLOW.md#statuses).
 - Orders already assigned to a rider stay visible to that rider wherever they go.
 - **A rider sees no available orders if** they have no live location yet.
 - **Positions:** the rider's comes from `rider_profiles.current_location`; the pickup's from `deliveries.pickup_location`.

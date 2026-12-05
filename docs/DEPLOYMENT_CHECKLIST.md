@@ -55,7 +55,7 @@ Keep the logins for all of these in a password manager the team can access.
   ```
   npx -y supabase@2.118.0 link --project-ref <prod-ref>
   npx -y supabase@2.118.0 db push --linked
-  npx -y supabase@2.118.0 functions deploy squad-checkout squad-webhook squad-payout squad-virtual-account send-emails send-push admin-team
+  npx -y supabase@2.118.0 functions deploy squad-checkout squad-webhook squad-payout squad-virtual-account send-emails send-push admin-team admin-register
   ```
   `link` switches which project every later `db push` and `functions deploy` goes to. To go back to the test project afterwards, link it again with its own project ref. Run `npx -y supabase@2.118.0 projects list` to see which one is linked (marked with a ●).
   The push runs every file in `supabase/migrations/` in order, which builds the whole database from nothing: tables, security rules, functions, triggers, storage buckets, realtime and scheduled jobs. It also adds the starting data: pricing, vehicle types, business and product categories, and settings. **No accounts, orders or other data come across** from the old project.

@@ -14,7 +14,7 @@ Before an action runs, the admin is asked **"Are you sure…?"**. Actions that a
 | **Metrics** | App opens, peak hours, active vs onboarded users, retention, order fulfilment and speed, for a chosen period compared with the one before. See below. |
 | **Orders** | Every customer order, rider request, Cydex Express and **manual log** (a WhatsApp order an admin added). Search by order number, customer, vendor, rider or recipient, and filter by status and type. Open an order for its full details and the support actions. **Add order manually** logs a WhatsApp order: see [Manual orders](#manual-orders-whatsapp). |
 | **Money** | Six tabs: Earnings (the per-order breakdown), Withdrawals (approve or reject), Wallets, Held funds, Customer payments and Rewards (every reward given out). |
-| **Users** | Everyone, with their role, status and verification. Open a person's full details, edit a name or phone, suspend or reinstate customers, and invite or remove admins. |
+| **Users** | Everyone, with their role, status and verification. Open a person's full details, edit a name or phone, suspend or reinstate customers, register a vendor or rider, and invite or remove admins. |
 | **Verifications** | Review vendors and riders, and manage business categories. See [VERIFICATION.md](VERIFICATION.md). |
 | **Reviews** | Vendor and rider reviews. Hide fake or abusive ones. |
 | **Pricing** | The delivery charge, Service Charge and commissions, with the change history. |
@@ -124,7 +124,7 @@ Migration [`20261013000000_vehicles_categories_hours.sql`](../supabase/migration
   - **Price per km**, used for the delivery fee.
   - **Longest trip**, pickup to drop-off, in km (5 to start with). Riders with this vehicle only see deliveries up to this distance, customers can only pick it for trips this short, and customers see vendors as far away as the longest trip of any active type. See [ORDER_FLOW.md → How far each mode goes](ORDER_FLOW.md#how-far-each-mode-goes).
   - **Average speed**, used for delivery time estimates until the type has 5 real deliveries.
-  - **Sees new orders within** and **Alerted to new orders within** (km of the pickup, 5 to start with; the alert distance can't be more than the first). Riders with this vehicle only see orders ready for pickup within the first distance, and get the "Order nearby" alert within the second. Keep both small for walking riders (migration [`20261025100000_partnerships_and_order_radius.sql`](../supabase/migrations/20261025100000_partnerships_and_order_radius.sql)).
+  - **Sees new orders within** and **Alerted to new orders within** (km of the pickup, 5 to start with; the alert distance can't be more than the first). Riders with this vehicle only see orders waiting for a rider (from when the vendor accepts) within the first distance, and get the "Order nearby" alert within the second. Keep both small for walking riders (migration [`20261025100000_partnerships_and_order_radius.sql`](../supabase/migrations/20261025100000_partnerships_and_order_radius.sql)).
   - **What riders must give:** nothing (walking); colour and a photo of the vehicle; or also the registration number and registration document.
   - **Name customers see**, if different.
   - **Active:** riders can register with it and customers can pick it as their preferred delivery mode.
@@ -357,13 +357,13 @@ The **Emails** page lists `email_outbox`, failed emails first. **Retry** (`admin
 
 ## Activity log
 
-Every admin action is written to `audit_logs` with the admin, what they did, the target and the reason or values. This covers verification decisions, cancellations, relieving and reassigning riders, unlocking codes, approving and rejecting withdrawals, pricing changes, suspensions, hiding reviews, email retries, admin invites, hire-purchase plans (set up, instalment marked paid, payoff recorded, cancelled) and manual orders (logged, removed). Each links to its order or plan, except a removed manual order, which no longer exists.
+Every admin action is written to `audit_logs` with the admin, what they did, the target and the reason or values. This covers verification decisions, cancellations, relieving and reassigning riders, unlocking codes, approving and rejecting withdrawals, pricing changes, suspensions, hiding reviews, email retries, admin invites, vendors and riders registered by an admin, hire-purchase plans (set up, instalment marked paid, payoff recorded, cancelled) and manual orders (logged, removed). Each links to its order or plan, except a removed manual order, which no longer exists.
 
 ## Deploying
 
 ```
 npx -y supabase@2.118.0 db push --linked
-npx -y supabase@2.118.0 functions deploy squad-payout admin-team send-push
+npx -y supabase@2.118.0 functions deploy squad-payout admin-team admin-register send-push
 ```
 
-In Supabase → Authentication → URL Configuration, add `https://<domain>/auth/set-password` to the redirect URLs. Invites and password resets both land there.
+In Supabase → Authentication → URL Configuration, add `https://<domain>/auth/set-password` to the redirect URLs. Invites, vendors and riders registered by an admin, and password resets all land there.

@@ -275,7 +275,7 @@ For these scenarios, set: **Walking 1 km, Bicycle 3 km, Petrol bike 6 km**. Use 
 | DS-01 | As the admin, open Riders & vehicles after saving. | Each type shows "trips up to … km". |
 | DS-02 | As Amaka (2 km away), open checkout with Kemi and Sola both online. | **EcoChampions** says "only goes up to 1 km" and can't be picked. **Bicycle** can. |
 | DS-03 | With only Kemi (walking) online. | The "all our riders are busy" message. A walker doesn't count for a 2 km trip. |
-| DS-04 | Place the order with Bicycle. Vendor marks it ready. | Sola is alerted and sees it. Kemi isn't alerted and doesn't see it. |
+| DS-04 | Place the order with Bicycle. Vendor accepts it. | Sola is alerted and sees it. Kemi isn't alerted and doesn't see it. |
 | DS-05 | Leave that order unaccepted for more than 10 minutes. | It's offered to other modes, but Kemi still doesn't see it. Emeka (6 km) does. |
 | DS-06 | Add a delivery address about 5 km from the vendor. | The vendor is listed for that address, because the petrol bike goes that far. At checkout only **Petrol bike** can be picked. |
 | DS-07 | Add a delivery address about 8 km away. | The vendor isn't listed for that address. |
