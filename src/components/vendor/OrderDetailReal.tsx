@@ -143,7 +143,9 @@ const OrderDetailReal = () => {
       <div className="flex justify-between items-start mb-6">
         <div>
           <h1 className="text-2xl font-bold">Order #{order.order_number}</h1>
-          <p className="text-muted-foreground">Placed on {formatDate(order.created_at)}</p>
+          <p className="text-muted-foreground">
+            {order.order_type === 'manual' ? `WhatsApp order, delivered ${formatDate(order.created_at)}` : `Placed on ${formatDate(order.created_at)}`}
+          </p>
         </div>
         <div className="flex flex-col items-end gap-2 text-right">
           <OrderStatusBadge status={order.status} />
@@ -174,6 +176,12 @@ const OrderDetailReal = () => {
               <h3 className="text-lg font-semibold mb-4">Order Items</h3>
               
               <div className="space-y-4">
+                {order.order_type === 'manual' && (
+                  <p className="rounded-lg bg-muted p-4 text-sm">
+                    This order was taken on WhatsApp. Cydex logged it after delivery and added your share to your wallet.
+                    {order.special_instructions ? ` Note: ${order.special_instructions}` : ''}
+                  </p>
+                )}
                 {order.order_items?.map((item, index) => (
                   <div key={index} className="flex justify-between items-center p-4 bg-muted rounded-lg">
                     <div className="flex-1">

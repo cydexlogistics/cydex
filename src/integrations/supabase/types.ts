@@ -1295,6 +1295,9 @@ export type Database = {
           preferred_vehicle_type: string | null
           vehicle_rate_per_km: number | null
           mode_widened_at: string | null
+          manual_credit_vendor: boolean
+          manual_credit_rider: boolean
+          manual_logged_by: string | null
           rider_vehicle_type: string | null
           pickup_address: Json | null
           batch_id: string | null
@@ -1365,6 +1368,9 @@ export type Database = {
           preferred_vehicle_type?: string | null
           vehicle_rate_per_km?: number | null
           mode_widened_at?: string | null
+          manual_credit_vendor?: boolean
+          manual_credit_rider?: boolean
+          manual_logged_by?: string | null
           rider_vehicle_type?: string | null
           pickup_address?: Json | null
           batch_id?: string | null
@@ -1435,6 +1441,9 @@ export type Database = {
           preferred_vehicle_type?: string | null
           vehicle_rate_per_km?: number | null
           mode_widened_at?: string | null
+          manual_credit_vendor?: boolean
+          manual_credit_rider?: boolean
+          manual_logged_by?: string | null
           rider_vehicle_type?: string | null
           pickup_address?: Json | null
           batch_id?: string | null
@@ -3496,6 +3505,71 @@ export type Database = {
         Args: { p_from?: string; p_to?: string }
         Returns: Json
       }
+      admin_hire_purchase_preview: {
+        Args: { p_principal: number; p_rate: number; p_interest_type: string; p_frequency: string; p_count: number; p_first_due: string }
+        Returns: Json
+      }
+      admin_log_manual_order: {
+        Args: {
+          p_order_date: string; p_vendor_id: string; p_rider_id: string; p_location: Json; p_customer_phone: string
+          p_delivery_fee: number; p_rider_commission?: number; p_service_charge?: number; p_items_amount?: number
+          p_vendor_commission?: number; p_credit_vendor?: boolean; p_credit_rider?: boolean; p_customer_name?: string; p_note?: string
+        }
+        Returns: string
+      }
+      admin_delete_manual_order: {
+        Args: { p_order_id: string; p_reason: string }
+        Returns: undefined
+      }
+      admin_create_hire_purchase: {
+        Args: {
+          p_rider_id: string; p_purpose: string; p_principal: number; p_rate: number; p_interest_type: string; p_frequency: string
+          p_count: number; p_first_due: string; p_note?: string
+        }
+        Returns: string
+      }
+      admin_hire_purchases: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string; rider_id: string; rider_name: string | null; rider_email: string | null; rider_phone: string | null
+          purpose: string; principal: number; interest_type: string; interest_rate: number; frequency: string
+          instalment_count: number; total_amount: number; status: string; created_at: string; paid_count: number
+          paid_amount: number; interest_waived: number; outstanding: number; next_due_date: string | null; next_due_amount: number | null
+          overdue_count: number; overdue_amount: number
+        }[]
+      }
+      admin_hire_purchase_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_hire_purchase_detail: {
+        Args: { p_id: string }
+        Returns: Json
+      }
+      admin_mark_instalment_paid: {
+        Args: { p_instalment_id: string; p_reference?: string; p_note?: string }
+        Returns: undefined
+      }
+      admin_record_hire_purchase_payoff: {
+        Args: { p_plan_id: string; p_reference?: string; p_note?: string }
+        Returns: number
+      }
+      admin_cancel_hire_purchase: {
+        Args: { p_plan_id: string; p_reason: string }
+        Returns: undefined
+      }
+      my_hire_purchases: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      pay_hire_purchase_instalment: {
+        Args: { p_plan_id: string }
+        Returns: number
+      }
+      pay_off_hire_purchase: {
+        Args: { p_plan_id: string }
+        Returns: number
+      }
       admin_metrics: {
         Args: {
           p_end: string
@@ -3551,7 +3625,8 @@ export type Database = {
         Args: { p_role?: string; p_search?: string; p_limit?: number; p_offset?: number }
         Returns: {
           role: string; profile_id: string; name: string | null; email: string | null; available_balance: number | null
-          total_earned: number | null; total_withdrawn: number | null; updated_at: string | null; total_count: number
+          total_earned: number | null; total_withdrawn: number | null; total_repaid: number | null; updated_at: string | null
+          total_count: number
         }[]
       }
       admin_update_pricing: {

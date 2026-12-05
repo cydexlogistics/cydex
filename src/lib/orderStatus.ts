@@ -66,3 +66,12 @@ export const orderStatusForDelivery = (deliveryStatus: string): string =>
   ({ accepted: 'rider_assigned', picking_up: 'picking_up', picked_up: 'out_for_delivery', delivering: 'out_for_delivery' } as Record<string, string>)[
     deliveryStatus
   ] ?? deliveryStatus;
+
+// What each kind of order is called in admin lists and exports
+export const ORDER_TYPE_LABELS: Record<string, string> = {
+  customer: 'Customer order',
+  rider_request: 'Rider request',
+  express: 'Cydex Express',
+  // Orders taken on WhatsApp, logged by an admin after delivery
+  manual: 'Manual log',
+};

@@ -94,6 +94,7 @@ const AdminOrdersList = () => {
               <SelectItem value="customer">Customer orders</SelectItem>
               <SelectItem value="rider_request">Rider requests</SelectItem>
               <SelectItem value="express">Cydex Express</SelectItem>
+              <SelectItem value="manual">Manual logs</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -111,6 +112,7 @@ const AdminOrdersList = () => {
             <ul className="divide-y">
               {rows.map((o) => {
                 const isRequest = o.order_type === 'rider_request';
+                const isManual = o.order_type === 'manual';
                 return (
                   <li key={o.id}>
                     <Link to={`/admin/orders/${o.id}`} className="flex items-center gap-3 p-3 hover:bg-muted/60 sm:px-4">
@@ -119,11 +121,14 @@ const AdminOrdersList = () => {
                           <span className="font-medium">#{o.order_number}</span>
                           {isRequest && <Badge variant="outline">Rider request</Badge>}
                           {o.order_type === 'express' && <Badge variant="outline">Cydex Express</Badge>}
+                          {isManual && <Badge variant="outline">Manual log</Badge>}
                           <OrderStatusBadge status={o.status} />
                           <PaymentStatusBadge status={o.payment_status} />
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
-                          {isRequest || o.order_type === 'express'
+                          {isManual
+                            ? `${o.vendor_name ?? 'Vendor'} → ${o.recipient_name ?? 'WhatsApp customer'}`
+                            : isRequest || o.order_type === 'express'
                             ? `${(isRequest ? o.vendor_name : o.customer_name) ?? 'Sender'} → ${o.recipient_name ?? 'recipient'}`
                             : `${o.customer_name ?? 'Customer'} · ${o.vendor_name ?? 'Vendor'} · ${o.item_count} item${Number(o.item_count) === 1 ? '' : 's'}`}
                           {o.rider_name ? ` · Rider: ${o.rider_name}` : ''}

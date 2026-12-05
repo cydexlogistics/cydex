@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import {
-  Bell, BellRing, Bike, CheckCheck, CircleCheck, Megaphone, CreditCard, Landmark, MapPin, Package, PartyPopper, ShieldCheck, Trophy, Truck, Undo2, UserPlus, XCircle, Inbox,
+  Bell, BellRing, Bike, CheckCheck, CircleCheck, Megaphone, CreditCard, Landmark, MapPin, Package, PartyPopper, ShieldCheck, Trophy, Truck, Undo2, UserPlus, XCircle, Inbox, HandCoins,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -41,6 +41,7 @@ export const ICONS: Record<string, React.ElementType> = {
   reward: Trophy,
   referral: UserPlus,
   contact_message: Inbox,
+  hire_purchase: HandCoins,
 };
 
 // Admin notifications that aren't about one order
@@ -54,6 +55,7 @@ const ADMIN_LINKS: Record<string, string> = {
 const orderLink = (role: Role, n: AppNotification): string | null => {
   const orderId = n.metadata?.order_id;
   if (role === 'admin') return orderId ? `/admin/orders/${orderId}` : ADMIN_LINKS[n.type] ?? null;
+  if (n.type === 'hire_purchase') return role === 'rider' ? '/rider/repayments' : null;
   if (n.type === 'reward') return role === 'rider' ? '/rider/profile?tab=achievements' : `/${role}/rewards`;
   // Referral rewards are paid into the wallet (riders: earnings)
   if (n.type === 'referral') return role === 'rider' ? '/rider/earnings' : `/${role}/wallet`;

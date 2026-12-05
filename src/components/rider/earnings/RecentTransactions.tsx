@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, HandCoins } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import PagedList from '@/components/ui/paged-list';
@@ -21,9 +22,13 @@ const WITHDRAWAL_STATUS: Record<string, { label: string; className: string }> = 
 
 type Row =
   | { kind: 'earning'; id: string; at: string; title: string; amount: number }
+  // Hire purchase repayments taken from the wallet
+  | { kind: 'repayment'; id: string; at: string; title: string; amount: number }
+  // Money Cydex took back (a WhatsApp order removed after it was credited)
+  | { kind: 'deduction'; id: string; at: string; title: string; amount: number }
   | { kind: 'withdrawal'; id: string; at: string; title: string; amount: number; status: string; reason?: string | null };
 
-// Delivery earnings, reward bonuses and withdrawals together, newest first
+// Delivery earnings, reward bonuses, hire purchase repayments and withdrawals together, newest first
 const RecentTransactions = ({ payoutRequests }: { payoutRequests: RiderPayoutRequest[] }) => {
   const { user } = useAuth();
   const { data: earnings = [] } = useQuery({
@@ -33,10 +38,10 @@ const RecentTransactions = ({ payoutRequests }: { payoutRequests: RiderPayoutReq
     queryFn: async () => {
       const { data, error } = await supabase
         .from('rider_transactions')
-        .select('id, amount, net_amount, description, created_at')
+        .select('id, type, amount, net_amount, description, created_at')
         .eq('rider_id', user!.id)
-        // Delivery earnings and reward bonuses
-        .in('type', ['earning', 'bonus'])
+        // Delivery earnings, reward bonuses, hire purchase repayments and money taken back
+        .in('type', ['earning', 'bonus', 'repayment', 'adjustment'])
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -45,13 +50,11 @@ const RecentTransactions = ({ payoutRequests }: { payoutRequests: RiderPayoutReq
   });
 
   const rows = useMemo<Row[]>(() => [
-    ...earnings.map((t) => ({
-      kind: 'earning' as const,
-      id: t.id,
-      at: t.created_at,
-      title: t.description || 'Delivery',
-      amount: Number(t.net_amount ?? t.amount ?? 0),
-    })),
+    ...earnings.map((t): Row => (t.type === 'repayment'
+      ? { kind: 'repayment', id: t.id, at: t.created_at, title: t.description || 'Hire purchase repayment', amount: Number(t.amount ?? 0) }
+      : t.type === 'adjustment'
+        ? { kind: 'deduction', id: t.id, at: t.created_at, title: t.description || 'Taken back by Cydex', amount: Math.abs(Number(t.net_amount ?? t.amount ?? 0)) }
+        : { kind: 'earning', id: t.id, at: t.created_at, title: t.description || 'Delivery', amount: Number(t.net_amount ?? t.amount ?? 0) })),
     ...payoutRequests.map((p) => ({
       kind: 'withdrawal' as const,
       id: p.id,
@@ -80,13 +83,25 @@ const RecentTransactions = ({ payoutRequests }: { payoutRequests: RiderPayoutReq
               <div className="flex items-center gap-3 py-2">
                 <span className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-                  r.kind === 'earning' ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300' : 'bg-muted text-muted-foreground',
+                  r.kind === 'earning' ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300'
+                    : r.kind === 'repayment' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                      : 'bg-muted text-muted-foreground',
                 )}>
-                  {r.kind === 'earning' ? <ArrowDownLeft className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
+                  {r.kind === 'earning' ? <ArrowDownLeft className="h-3.5 w-3.5" />
+                    : r.kind === 'repayment' ? <HandCoins className="h-3.5 w-3.5" />
+                      : <ArrowUpRight className="h-3.5 w-3.5" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">{r.title}</p>
+                  {/* Repayment titles name the plan and instalment, so they wrap instead of being cut off */}
+                  <p className={cn('text-xs font-medium text-foreground', r.kind === 'repayment' ? 'break-words' : 'truncate')}>{r.title}</p>
                   <p className="text-xs text-muted-foreground">{format(new Date(r.at), 'd MMM yyyy, HH:mm')}</p>
+                  {r.kind === 'repayment' && (
+                    <Link to="/rider/repayments" className="mt-1 inline-block">
+                      <Badge variant="outline" className="border-transparent bg-amber-100 px-1.5 py-0 text-[10px] text-amber-800 hover:underline dark:bg-amber-500/15 dark:text-amber-300">
+                        Hire purchase repayment
+                      </Badge>
+                    </Link>
+                  )}
                   {r.kind === 'withdrawal' && (
                     <>
                       <Badge variant="outline" className={cn('mt-1 border-transparent px-1.5 py-0 text-[10px]', WITHDRAWAL_STATUS[r.status]?.className)}>

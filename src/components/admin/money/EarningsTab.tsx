@@ -12,6 +12,7 @@ import SimplePagination from '@/components/ui/simple-pagination';
 import { supabase } from '@/integrations/supabase/client';
 import { errorMessage } from '@/lib/address';
 import { DEFAULT_PERIOD, nairaWhole, periodRange, PERIOD_LABELS, type Period } from '@/lib/adminPeriod';
+import { ORDER_TYPE_LABELS } from '@/lib/orderStatus';
 import { formatNaira } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
 import PeriodFilter from '../PeriodFilter';
@@ -73,7 +74,7 @@ const EarningsTab = () => {
       const all = await fetchPage(from, to, type, 100000, 0);
       const head = ['Order', 'Type', 'Delivered', 'Paid by', 'Payer', 'Vendor', 'Rider', ...COLUMNS.map((c) => c.label)];
       const lines = all.map((r) => [
-        r.order_number, r.order_type === 'rider_request' ? 'Rider request' : r.order_type === 'express' ? 'Cydex Express' : 'Customer order',
+        r.order_number, ORDER_TYPE_LABELS[r.order_type] ?? r.order_type,
         format(new Date(r.delivered_at), 'yyyy-MM-dd HH:mm'), r.paid_by, r.payer_name ?? '', r.vendor_name ?? '', r.rider_name ?? '',
         ...COLUMNS.map((c) => Number(r[c.key]).toFixed(2)),
       ]);
@@ -103,6 +104,7 @@ const EarningsTab = () => {
               <SelectItem value="customer">Customer orders</SelectItem>
               <SelectItem value="rider_request">Rider requests</SelectItem>
               <SelectItem value="express">Cydex Express</SelectItem>
+              <SelectItem value="manual">Manual logs</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -147,7 +149,7 @@ const EarningsTab = () => {
                         {format(new Date(r.delivered_at), 'd MMM yyyy, HH:mm')}
                         {r.order_type !== 'customer' && (
                           <Badge variant="outline" className="ml-1.5 px-1 py-0 text-[10px]">
-                            {r.order_type === 'express' ? 'Cydex Express' : 'Rider request'}
+                            {ORDER_TYPE_LABELS[r.order_type] ?? r.order_type}
                           </Badge>
                         )}
                       </p>

@@ -34,7 +34,7 @@ const creditNote = (status: string, paymentStatus: string, who: string) => {
 // Vendor's view of an order's money: items total, any promotion discount they
 // fund, Cydex's commission, and what they get. Never shows the customer's Service Charge or delivery fee.
 export const VendorEarningsBreakdown = ({ order }: {
-  order: { id: string; subtotal: number; status: string; payment_status: string };
+  order: { id: string; subtotal: number; status: string; payment_status: string; order_type?: string };
 }) => {
   const { data: hold } = useQuery({
     queryKey: ['payment-hold', order.id],
@@ -68,7 +68,7 @@ export const VendorEarningsBreakdown = ({ order }: {
         { label: 'Cydex commission', amount: commission, negative: true },
       ]}
       total={{ label: order.status === 'delivered' ? 'Credited to you' : 'You’ll receive', amount: yours }}
-      note={creditNote(order.status, order.payment_status, 'order')}
+      note={order.order_type === 'manual' ? 'Added to your wallet by Cydex when the order was logged.' : creditNote(order.status, order.payment_status, 'order')}
     />
   );
 };

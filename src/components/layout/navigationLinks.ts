@@ -1,7 +1,7 @@
 
 import { 
   BarChart3, Bell, Bike, Boxes, Home, Package, Wallet, Recycle, User, Settings, Users, ShieldCheck, Navigation,
-  Banknote, Mail, ScrollText, Shield, SlidersHorizontal, Star, TicketPercent, Zap, Megaphone, Trophy, Inbox, Headset } from 'lucide-react';
+  Banknote, Mail, ScrollText, Shield, SlidersHorizontal, Star, TicketPercent, Zap, Megaphone, Trophy, Inbox, Headset, HandCoins } from 'lucide-react';
 
 interface SidebarLink {
   name: string;
@@ -10,9 +10,13 @@ interface SidebarLink {
 }
 
 /**
- * Get navigation links based on user role
+ * Get navigation links based on user role. Riders on an active hire purchase
+ * plan also get Repayments.
  */
-export const getNavLinks = (userRole: 'CUSTOMER' | 'RIDER' | 'VENDOR' | 'ADMIN'): SidebarLink[] => {
+export const getNavLinks = (
+  userRole: 'CUSTOMER' | 'RIDER' | 'VENDOR' | 'ADMIN',
+  options: { repayments?: boolean } = {},
+): SidebarLink[] => {
   switch (userRole) {
     case 'CUSTOMER':
       return [
@@ -33,6 +37,7 @@ export const getNavLinks = (userRole: 'CUSTOMER' | 'RIDER' | 'VENDOR' | 'ADMIN')
         { name: 'Current Deliveries', href: '/rider/current', icon: Navigation },
         { name: 'Notifications', href: '/rider/notifications', icon: Bell },
         { name: 'Earnings', href: '/rider/earnings', icon: Wallet },
+        ...(options.repayments ? [{ name: 'Repayments', href: '/rider/repayments', icon: HandCoins }] : []),
         { name: 'Support', href: '/rider/support', icon: Headset },
         { name: 'Profile', href: '/rider/profile', icon: User },
       ];
@@ -62,6 +67,7 @@ export const getNavLinks = (userRole: 'CUSTOMER' | 'RIDER' | 'VENDOR' | 'ADMIN')
         { name: 'Riders & vehicles', href: '/admin/vehicles', icon: Bike },
         { name: 'Promotions', href: '/admin/promotions', icon: TicketPercent },
         { name: 'Rewards', href: '/admin/rewards', icon: Trophy },
+        { name: 'Hire-purchase', href: '/admin/hire-purchase', icon: HandCoins },
         { name: 'Broadcasts', href: '/admin/broadcasts', icon: Megaphone },
         { name: 'Support', href: '/admin/support', icon: Headset },
         { name: 'Messages', href: '/admin/messages', icon: Inbox },

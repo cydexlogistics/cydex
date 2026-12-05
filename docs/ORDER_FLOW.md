@@ -2,7 +2,7 @@
 
 How an order moves from checkout to delivery: the statuses, who can change them, the handover codes, refunds, and the notifications each step sends. As of October 2026.
 
-Everything here is enforced in the database. It started in migration [`20260930000000_order_flow.sql`](../supabase/migrations/20260930000000_order_flow.sql); the October 2026 update (delivery modes, the new delivery fee, opening hours, Cydex Express, batches, promotions, wallet-first payment, "Rider is around") is in the `20261013…` and `20261014…` migrations, each linked from its section below. The app calls one database function per step ([`src/services/orderActions.ts`](../src/services/orderActions.ts)); nobody can write `orders.status`, `payment_status` or `rider_id` directly except admins.
+Everything here is enforced in the database. It started in migration [`20260930000000_order_flow.sql`](../supabase/migrations/20260930000000_order_flow.sql); the October 2026 update (delivery modes, the new delivery fee, opening hours, Cydex Express, batches, promotions, wallet-first payment, "Rider is around") is in the `20261013…` and `20261014…` migrations, each linked from its section below. Manual logs of WhatsApp orders (December 2026) are in [Manual orders](#manual-orders-whatsapp). The app calls one database function per step ([`src/services/orderActions.ts`](../src/services/orderActions.ts)); nobody can write `orders.status`, `payment_status` or `rider_id` directly except admins.
 
 ## Statuses
 
@@ -269,6 +269,22 @@ Migration [`20261013200000_express_and_requests.sql`](../supabase/migrations/202
 | Rider gets | ₦850 |
 | Cydex keeps | ₦150 + ₦150 = ₦300 |
 
+## Manual orders (WhatsApp)
+
+Orders customers place on WhatsApp, delivered by a registered rider from a registered vendor, are logged by an admin afterwards (**Admin → Orders → Add order manually**) so they count in Cydex's orders and revenue. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql). Full details: [ADMIN.md → Manual orders](ADMIN.md#manual-orders-whatsapp).
+
+- **Order type `manual`**, saved straight as `delivered` and `paid`, dated when it happened. It never goes through the statuses above: no rider alert, no handover codes, no status notifications, no settlement trigger. There's no customer account; the customer's phone (and name, if given) and the drop-off are kept in `delivery_address`, like a rider request.
+- **Money is typed by the admin:** the delivery fee (required), and optionally Cydex's commission from the rider, a service charge, the items value and Cydex's commission from the vendor. A `payment_holds` row (already `released`) records the split, so it counts in the Overview and Earnings like any order.
+
+  | Example: ₦1,500 delivery fee, nothing else | |
+  |---|---|
+  | Customer paid | ₦1,500 |
+  | Rider got | ₦1,500 |
+  | Cydex keeps | ₦0 |
+
+- **Wallets are off by default.** Only if the admin ticks the vendor's or rider's wallet is their share added (vendor: a sale; rider: a delivery earning) and are they notified. Only someone credited sees the order: the vendor in their Orders, the rider in their deliveries. Customers never see manual orders.
+- **Not counted** towards rewards, rider challenges or referral goals.
+
 ## Handover codes
 
 Two 4-digit codes are created when the vendor accepts an order (table `order_handover_codes`).
@@ -329,8 +345,8 @@ Admins set rewards under **Admin → Rewards** ([ADMIN.md → Rewards](ADMIN.md#
 | Orders completed | Customers, vendors | Delivered orders (customers: orders and Cydex Express; vendors: their customer orders) |
 | Amount spent | Customers | `total_amount` of delivered orders: what they paid by card or wallet, after any discount |
 | Amount sold | Vendors | The items total (`subtotal`) of delivered orders |
-| Deliveries completed | Riders | Delivered orders |
-| Distance covered | Riders | `distance_km` of delivered orders |
+| Deliveries completed | Riders | Delivered orders (not manual logs of WhatsApp orders) |
+| Distance covered | Riders | `distance_km` of delivered orders (not manual logs) |
 | Time online | Riders | Time with the status **available**, from `rider_online_sessions` (recorded from when this went live) |
 | New fastest delivery | Riders | Pickup to drop-off time, on trips of at least the set distance |
 
@@ -348,7 +364,7 @@ Every customer, vendor and rider has a referral code (`profiles.referral_code`, 
 | Kind of account | Referrer gets | Once the new account has |
 |---|---|---|
 | Customers | ₦500 | 2 delivered orders (orders or Cydex Express) |
-| Riders | ₦1,000 | made 2 deliveries |
+| Riders | ₦1,000 | made 2 deliveries (manual logs of WhatsApp orders don't count) |
 | Vendors | ₦1,000 | made 5 sales, or had 3 rider requests delivered |
 
 - Admins can change each reward and goal, or pause a programme, under **Admin → Rewards → Referrals**. Changes apply to referrals not yet rewarded.
@@ -363,7 +379,7 @@ Riders set how many deliveries they aim for each day under **Profile → Persona
 
 ## When vendors and riders are paid
 
-Nothing is credited until the order is `delivered`. On delivery the existing settlement (`process_order_settlement`) releases the payment hold: the vendor gets the items total minus the 10% commission, and the rider gets 85% of the delivery fee. See [PRICING_MODEL_IMPLEMENTATION_PLAN.md](PRICING_MODEL_IMPLEMENTATION_PLAN.md#how-the-money-is-split).
+Nothing is credited until the order is `delivered`. (Manual logs of WhatsApp orders are the exception: they're credited only if the admin ticks the vendor's or rider's wallet when logging them; see [Manual orders](#manual-orders-whatsapp).) On delivery the existing settlement (`process_order_settlement`) releases the payment hold: the vendor gets the items total minus the 10% commission, and the rider gets 85% of the delivery fee. See [PRICING_MODEL_IMPLEMENTATION_PLAN.md](PRICING_MODEL_IMPLEMENTATION_PLAN.md#how-the-money-is-split).
 
 What each person sees on an order:
 
@@ -395,6 +411,9 @@ Created by the database (`notify_order_events` trigger, `welcome_new_user` trigg
 | `rejected` | Order rejected, with the vendor's reason | | |
 | Refund | Refund issued + **email** | | |
 | Broadcast from an admin | Announcement, and/or an **email** | Same | Same |
+| WhatsApp order logged and credited to them | | Order added to your wallet, with the amount | Earning added to your wallet, with the amount |
+| A credited WhatsApp order removed | | Order removed, with the amount taken back and the reason | Same |
+| Hire-purchase repayment taken, overdue, or plan changed | | | Hire purchase notice; tapping it opens **Repayments** (see [ADMIN.md → Hire-purchase](ADMIN.md#hire-purchase)) |
 
 "Welcome" is sent when the account is created, which is also the user's first login.
 

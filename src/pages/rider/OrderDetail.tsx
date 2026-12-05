@@ -129,7 +129,8 @@ const RiderOrderDetail = () => {
             <CardContent>
               {!order.order_items?.length && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
-                  {order.order_type === 'express' ? 'An item from the sender' : 'A package from the vendor'}
+                  {order.order_type === 'manual' ? 'A WhatsApp order, logged by Cydex after delivery'
+                    : order.order_type === 'express' ? 'An item from the sender' : 'A package from the vendor'}
                   {order.special_instructions ? `: ${order.special_instructions}` : '.'}
                 </p>
               )}

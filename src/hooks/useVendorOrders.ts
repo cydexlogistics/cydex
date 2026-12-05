@@ -51,6 +51,8 @@ interface CustomerData {
 export interface VendorOrder {
   id: string;
   order_number: string;
+  /** 'customer', or 'manual': a WhatsApp order Cydex logged and credited to this vendor */
+  order_type: string;
   customer_id: string;
   vendor_id: string;
   status: string;
@@ -101,8 +103,10 @@ export const useVendorOrders = () => {
         .from('orders')
         .select('*')
         .eq('vendor_id', user.id)
-        // Customer orders only; the vendor's own rider requests have their own page
-        .eq('order_type', 'customer')
+        // Customer orders, plus WhatsApp orders Cydex logged and credited to this
+        // vendor (the database only shows them the credited ones). Their own
+        // rider requests have their own page.
+        .in('order_type', ['customer', 'manual'])
         // Unpaid orders are hidden until Squad confirms payment; refunded ones stay for the record
         .in('payment_status', ['paid', 'refunded'])
         .order('created_at', { ascending: false });
@@ -204,8 +208,14 @@ export const useVendorOrders = () => {
 
       // Process and combine all data
       const processedOrders = orders.map(order => {
-        // Get or create customer data
-        const customer = order.customer_id && customersMap.get(order.customer_id)
+        // Get or create customer data (a WhatsApp order has no customer account:
+        // just the phone number, and a name if Cydex had one)
+        const whatsapp = order.order_type === 'manual'
+          ? (order.delivery_address ?? {}) as { name?: string; phone?: string }
+          : null;
+        const customer = whatsapp
+          ? { id: order.id, name: whatsapp.name || whatsapp.phone || 'WhatsApp customer', email: '', phone: whatsapp.phone || 'Not provided' }
+          : order.customer_id && customersMap.get(order.customer_id)
           ? customersMap.get(order.customer_id)!
           : {
               id: order.customer_id || 'unknown',

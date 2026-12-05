@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
-  ArrowLeft, Ban, Bike, KeyRound, Lock, MapPin, Package, Phone, ScrollText, Star, Store, Unlock, User,
+  ArrowLeft, Ban, Bike, KeyRound, Lock, MapPin, Package, Phone, ScrollText, Star, Store, Trash2, Unlock, User, Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminPage from '@/components/admin/AdminPage';
@@ -31,6 +31,7 @@ const ACTION_LABELS: Record<string, string> = {
   relieve_rider: 'Relieved the rider',
   reassign_order: 'Gave the order to another rider',
   unlock_handover_code: 'Unlocked a handover code',
+  log_manual_order: 'Logged this order manually',
 };
 
 const Row = ({ label, value, strong, className }: { label: React.ReactNode; value: React.ReactNode; strong?: boolean; className?: string }) => (
@@ -64,10 +65,12 @@ const Person = ({ title, icon: Icon, person, extra }: { title: string; icon: Rea
 const OrderDetail = () => {
   const { id = '' } = useParams();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const { labelOf, nameOf } = useVehicleTypes(true);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [riderAction, setRiderAction] = useState<RiderAction | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin-order', id],
@@ -104,8 +107,11 @@ const OrderDetail = () => {
   const { order: o, customer, vendor, rider, pickup, items, hold, split, codes, delivery, transactions, ratings, admin_actions } = data;
   const isRequest = o.order_type === 'rider_request';
   const isExpress = o.order_type === 'express';
-  // Deliveries with a named recipient (no items): rider requests and Cydex Express
-  const hasRecipient = isRequest || isExpress;
+  // A WhatsApp order logged by an admin after delivery (no customer account)
+  const isManual = o.order_type === 'manual';
+  // Deliveries with a named recipient and no item list: rider requests, Cydex Express and manual logs
+  const hasRecipient = isRequest || isExpress || isManual;
+  const loggedBy = admin_actions.find((a) => a.action === 'log_manual_order');
   const discount = Number(o.discount_amount ?? 0);
   const cydexDiscount = o.discount_bearer === 'vendor' ? 0 : discount;
   const closed = CLOSED_STATUSES.includes(o.status as OrderStatus);
@@ -126,8 +132,9 @@ const OrderDetail = () => {
   });
 
   const timeline = [
-    { at: o.created_at, label: isRequest ? 'Request created' : isExpress ? 'Cydex Express created' : 'Order placed' },
-    { at: hold?.created_at, label: isRequest ? 'Paid by vendor' : 'Paid' },
+    { at: o.created_at, label: isManual ? 'Ordered on WhatsApp' : isRequest ? 'Request created' : isExpress ? 'Cydex Express created' : 'Order placed' },
+    { at: isManual ? null : hold?.created_at, label: isRequest ? 'Paid by vendor' : 'Paid' },
+    { at: loggedBy?.created_at, label: `Logged manually${loggedBy?.admin ? ` by ${loggedBy.admin}` : ''}` },
     { at: hasRecipient ? null : o.vendor_accepted_at, label: 'Vendor accepted' },
     { at: o.ready_for_pickup_at, label: 'Ready for pickup' },
     { at: o.rider_assigned_at, label: `Rider assigned${rider?.name ? ` (${rider.name})` : ''}` },
@@ -157,8 +164,8 @@ const OrderDetail = () => {
 
   return (
     <AdminPage
-      title={<span className="flex flex-wrap items-center gap-2">#{o.order_number}{isRequest && <Badge variant="outline">{o.batch_id ? `Batch stop ${o.batch_seq}` : 'Rider request'}</Badge>}{isExpress && <Badge variant="outline">Cydex Express</Badge>}</span>}
-      description={`${isRequest ? 'Requested' : 'Placed'} ${when(o.created_at)}`}
+      title={<span className="flex flex-wrap items-center gap-2">#{o.order_number}{isRequest && <Badge variant="outline">{o.batch_id ? `Batch stop ${o.batch_seq}` : 'Rider request'}</Badge>}{isExpress && <Badge variant="outline">Cydex Express</Badge>}{isManual && <Badge variant="outline">Manual log</Badge>}</span>}
+      description={isManual ? `WhatsApp order, delivered ${when(o.delivered_at)}` : `${isRequest ? 'Requested' : 'Placed'} ${when(o.created_at)}`}
       icon={Package}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -171,6 +178,11 @@ const OrderDetail = () => {
           {!closed && (
             <Button variant="destructive" size="sm" onClick={() => setCancelOpen(true)}>
               <Ban className="mr-1.5 h-4 w-4" /> Cancel & refund
+            </Button>
+          )}
+          {isManual && (
+            <Button variant="destructive" size="sm" onClick={() => setRemoveOpen(true)}>
+              <Trash2 className="mr-1.5 h-4 w-4" /> Remove
             </Button>
           )}
         </div>
@@ -205,9 +217,9 @@ const OrderDetail = () => {
               {hasRecipient ? (
                 <div className="space-y-1">
                   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <User className="h-3.5 w-3.5" /> Recipient
+                    <User className="h-3.5 w-3.5" /> {isManual ? 'Customer (paid)' : 'Recipient'}
                   </p>
-                  <p className="font-medium">{recipient.name || '–'}</p>
+                  <p className="font-medium">{recipient.name || (isManual ? 'No name given' : '–')}</p>
                   {recipient.phone && (
                     <a href={`tel:${recipient.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                       <Phone className="h-3.5 w-3.5" /> {recipient.phone}
@@ -215,7 +227,7 @@ const OrderDetail = () => {
                   )}
                   {recipient.email && <p className="break-all text-xs text-muted-foreground">{recipient.email}</p>}
                   <p className="text-xs text-muted-foreground">
-                    {isExpress ? 'Receives the item (emailed the delivery code)' : "The vendor's own customer (emailed the delivery code)"}
+                    {isManual ? 'Ordered on WhatsApp' : isExpress ? 'Receives the item (emailed the delivery code)' : "The vendor's own customer (emailed the delivery code)"}
                   </p>
                 </div>
               ) : (
@@ -291,9 +303,9 @@ const OrderDetail = () => {
                 <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   What the {isRequest ? 'vendor' : 'customer'} paid
                 </p>
-                {!hasRecipient && <Row label="Items" value={naira(o.subtotal)} />}
+                {(!hasRecipient || (isManual && Number(o.subtotal) > 0)) && <Row label="Items" value={naira(o.subtotal)} />}
                 <Row
-                  label={`Delivery fee${o.distance_km != null
+                  label={`Delivery fee${o.distance_km != null && !isManual
                     ? ` (${Number(o.distance_km).toFixed(1)} km × ₦${Number(o.vehicle_rate_per_km ?? 0).toLocaleString()} + ₦${Number(o.base_rate ?? 0).toLocaleString()})`
                     : ''}`}
                   value={naira(deliveryFee)}
@@ -309,7 +321,7 @@ const OrderDetail = () => {
                 {Number(o.wallet_amount) > 0 && (
                   <Row label="From wallet / by card" value={`${naira(o.wallet_amount)} / ${naira(Number(o.total_amount) - Number(o.wallet_amount))}`} />
                 )}
-                <Row label="Method" value={<span className="capitalize">{[o.payment_gateway, o.payment_method].filter(Boolean).join(' · ') || '–'}</span>} />
+                <Row label="Method" value={isManual ? 'Paid outside the app' : <span className="capitalize">{[o.payment_gateway, o.payment_method].filter(Boolean).join(' · ') || '–'}</span>} />
                 {o.payment_reference && <Row label="Reference" value={<span className="break-all font-mono text-xs">{o.payment_reference}</span>} />}
                 {o.payment_status === 'refunded' && (
                   <p className="mt-2 rounded-md bg-muted p-2 text-xs">
@@ -323,13 +335,21 @@ const OrderDetail = () => {
                 </p>
                 {money && o.payment_status !== 'refunded' ? (
                   <>
-                    {!hasRecipient && <Row label="Vendor gets" value={naira(money.vendor_got)} />}
+                    {(!hasRecipient || isManual) && <Row label="Vendor gets" value={naira(money.vendor_got)} />}
                     <Row label="Rider gets" value={naira(money.rider_got)} />
                     <Row label="Cydex from customer" value={naira(money.cydex_from_customer)} />
                     <Row label="Cydex from vendor" value={naira(money.cydex_from_vendor)} />
                     <Row label="Cydex from rider" value={naira(money.cydex_from_rider)} />
                     {cydexDiscount > 0 && <Row label="Promotion cost" value={`−${naira(cydexDiscount)}`} />}
                     <Row label="Cydex total" value={naira(money.cydex_total)} strong className="border-t pt-2" />
+                    {isManual && (
+                      <div className="mt-3 space-y-1 rounded-md bg-muted p-2 text-xs">
+                        <p className="flex items-center gap-1.5 font-medium"><Wallet className="h-3.5 w-3.5" /> Wallets</p>
+                        <p>Vendor: {o.manual_credit_vendor ? `${naira(money.vendor_got)} added to their wallet` : 'not credited (paid outside the app)'}</p>
+                        <p>Rider: {o.manual_credit_rider ? `${naira(money.rider_got)} added to their wallet` : 'not credited (paid outside the app)'}</p>
+                        <p className="text-muted-foreground">Only someone credited sees this order in the app.</p>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -376,7 +396,7 @@ const OrderDetail = () => {
             </CardContent>
           </Card>
 
-          <Card>
+          {!isManual && <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base"><KeyRound className="h-4 w-4" /> Handover codes</CardTitle>
             </CardHeader>
@@ -401,7 +421,7 @@ const OrderDetail = () => {
               ))}
               <p className="text-xs text-muted-foreground">Admins can't see the digits. The rider shows the pickup code; the {isRequest ? 'vendor' : 'customer'} sees the delivery code in the app{hasRecipient ? ', and the recipient is emailed it' : ''}.</p>
             </CardContent>
-          </Card>
+          </Card>}
 
           {(ratings.vendor || ratings.rider) && (
             <Card>
@@ -472,6 +492,33 @@ const OrderDetail = () => {
           toast.success('Order cancelled and refunded');
           setCancelOpen(false);
           refresh();
+        }}
+      />
+
+      <ReasonDialog
+        open={removeOpen}
+        title={`Are you sure you want to remove #${o.order_number}?`}
+        description={
+          <span>
+            It comes off the orders list and revenue.{' '}
+            {o.manual_credit_vendor || o.manual_credit_rider
+              ? `What was added to the ${[o.manual_credit_vendor && 'vendor', o.manual_credit_rider && 'rider'].filter(Boolean).join(' and ')}'s wallet is taken back, and they're told with your reason. If they've already spent or withdrawn it, it can't be removed yet.`
+              : 'No wallet was credited, so nothing is taken back.'}
+            {' '}To correct a mistake, remove it and log it again.
+          </span>
+        }
+        confirmLabel="Yes, remove it"
+        placeholder="e.g. Logged twice"
+        destructive
+        onClose={() => setRemoveOpen(false)}
+        onConfirm={async (reason) => {
+          const { error } = await supabase.rpc('admin_delete_manual_order', { p_order_id: o.id, p_reason: reason });
+          if (error) throw error;
+          toast.success('Manual order removed');
+          setRemoveOpen(false);
+          queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+          queryClient.invalidateQueries({ queryKey: ['admin-earnings'] });
+          navigate('/admin/orders');
         }}
       />
 

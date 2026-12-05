@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import OrdersHeader from './OrdersHeader';
 import VendorPhoneNotice from './VendorPhoneNotice';
 import OrderStatusBadge from '@/components/orders/OrderStatusBadge';
+import { Badge } from '@/components/ui/badge';
 import HandoverCodeDialog from '@/components/orders/HandoverCodeDialog';
 import { orderActions } from '@/services/orderActions';
 import { IN_PROGRESS_STATUSES, type OrderStatus } from '@/lib/orderStatus';
@@ -76,6 +77,7 @@ const OrdersPageReal = () => {
           <div className="flex items-center gap-2 mb-1">
             <span className="font-semibold">#{order.order_number}</span>
             <OrderStatusBadge status={order.status} />
+            {order.order_type === 'manual' && <Badge variant="outline">WhatsApp order</Badge>}
           </div>
           <p className="text-sm text-muted-foreground">
             Customer: {order.customer?.name || order.customer?.email || 'Customer'}
@@ -89,7 +91,7 @@ const OrdersPageReal = () => {
             {formatCurrency(order.subtotal)}
           </p>
           <p className="text-sm text-muted-foreground">
-            {order.order_items?.length || 0} items
+            {order.order_type === 'manual' ? 'Logged by Cydex' : `${order.order_items?.length || 0} items`}
           </p>
         </div>
       </div>

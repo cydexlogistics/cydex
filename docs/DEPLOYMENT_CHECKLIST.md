@@ -74,6 +74,7 @@ Keep the logins for all of these in a password manager the team can access.
     - `widen-preferred-orders`, every minute: offers an order to every nearby rider when its preferred delivery mode has had no taker for 10 minutes.
     - `release-unpaid-wallet-orders`, every 5 minutes: returns the wallet part of an order whose card payment wasn't finished within 30 minutes.
     - `send-due-broadcasts`, every minute: sends admin broadcasts whose time has come.
+    - `collect-due-instalments`, every 15 minutes: takes hire-purchase instalments that are due from riders' wallets.
 
 ### 3.3 Authentication settings
 
@@ -247,6 +248,8 @@ Use three test accounts on phones (customer, vendor and rider) and an admin acco
 - [ ] **Promotion.** Create a coupon in **Admin → Promotions** with 1 use for each person. Use it at checkout, check it's refused the second time, and check the Promo cost on **Admin → Money → Earnings**.
 - [ ] **Broadcast.** Send a broadcast to customers from **Admin → Broadcasts** as a notification and an email. The test customer gets both.
 - [ ] **Minimum withdrawal.** A vendor or rider can't withdraw less than ₦3,000.
+- [ ] **Manual order.** In **Admin → Orders → Add order manually**, log a WhatsApp order with both wallets unticked: it shows as a **Manual log** in Orders and **Money → Earnings**, the vendor and rider don't see it, and their wallets don't change. Log another with the rider's wallet ticked: the rider is notified and sees it in their deliveries and Earnings. **Remove** both (the rider's credit is taken back).
+- [ ] **Hire purchase.** Set up a small plan for the test rider in **Admin → Hire-purchase** with the first repayment today. Within 15 minutes it's taken from their wallet (if it holds enough) and shows under **Repayments**.
 
 The full set of test scenarios for the product team is in [TEST_SCENARIOS.md](TEST_SCENARIOS.md).
 - [ ] **Admin invite.** Invite a second admin from **Admin → Users**. They set a password from the email and can log in.

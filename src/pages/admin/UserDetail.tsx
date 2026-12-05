@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { ArrowLeft, Bike, FileText, Package, ShieldCheck, Store, User } from 'lucide-react';
+import { ArrowLeft, Bike, ChevronRight, FileText, HandCoins, Package, ShieldCheck, Store, User } from 'lucide-react';
 import AdminPage from '@/components/admin/AdminPage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ import { summariseHours, type OpeningHours } from '@/lib/openingHours';
 import { nairaWhole } from '@/lib/adminPeriod';
 import { ID_TYPES, STATUS_LABELS, type Verification, type VerificationStatus } from '@/lib/verification';
 import { useDocumentViewer } from '@/contexts/DocumentViewerContext';
+import { PLAN_STATUS, type PlanStatus } from '@/lib/hirePurchase';
+import { cn } from '@/lib/utils';
 
 type Counts = { total: number; delivered: number; in_progress: number; cancelled: number };
 
@@ -74,6 +76,18 @@ const UserDetail = () => {
       if (error) throw error;
       return data as unknown as AdminUserDetail;
     },
+  });
+
+  // Riders: their hire purchase plans
+  const { data: plans = [] } = useQuery({
+    queryKey: ['admin-hire-purchases'],
+    enabled: data?.profile.role === 'rider',
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_hire_purchases');
+      if (error) throw error;
+      return data ?? [];
+    },
+    select: (all) => all.filter((p) => p.rider_id === id),
   });
 
   const back = (
@@ -232,6 +246,39 @@ const UserDetail = () => {
           </Card>
         )}
       </div>
+
+      {isRider && plans.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><HandCoins className="h-4 w-4" /> Hire purchase</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y">
+              {plans.map((h) => (
+                <li key={h.id}>
+                  <Link to={`/admin/hire-purchase/${h.id}`} className="flex items-center gap-3 px-6 py-3 hover:bg-muted/50">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        <span className="break-words">{h.purpose}</span>
+                        <Badge variant="outline" className={cn('border-transparent', PLAN_STATUS[h.status as PlanStatus]?.className)}>
+                          {PLAN_STATUS[h.status as PlanStatus]?.label ?? h.status}
+                        </Badge>
+                        {h.status === 'active' && Number(h.overdue_count) > 0 && (
+                          <Badge variant="outline" className="border-transparent bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300">
+                            {naira(h.overdue_amount)} overdue
+                          </Badge>
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {naira(h.paid_amount)} of {naira(h.total_amount)} paid · {Number(h.paid_count)} of {h.instalment_count} instalments
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {/* The orders search matches customer emails and customer, vendor and rider names */}
       {p.role !== 'admin' && (p.role === 'customer' ? p.email : p.name) && (

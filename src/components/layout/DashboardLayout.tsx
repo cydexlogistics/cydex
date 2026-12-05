@@ -17,6 +17,7 @@ import { useSupportRealtime } from '@/hooks/useSupport';
 import RiderRatingPrompt from '@/components/customer/ratings/RiderRatingPrompt';
 import PushPrompt from '@/components/notifications/PushPrompt';
 import BottomTabBar, { showsBottomTabBar } from './BottomTabBar';
+import { hasActivePlan, useMyHirePurchases } from '@/hooks/useMyHirePurchases';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -32,7 +33,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, userRole })
   useSupportRealtime();
 
   // Memoize navigation links to prevent recreation on every render
-  const navLinks = useMemo(() => getNavLinks(userRole), [userRole]);
+  // Only riders on an active hire purchase plan see Repayments
+  const { data: hirePurchases } = useMyHirePurchases(userRole === 'RIDER');
+  const hasRepayments = hasActivePlan(hirePurchases?.plans);
+  const navLinks = useMemo(() => getNavLinks(userRole, { repayments: hasRepayments }), [userRole, hasRepayments]);
   const userRoleTitle = useMemo(() => getRoleTitle(userRole), [userRole]);
   
   // Memoize handlers to prevent recreation on every render

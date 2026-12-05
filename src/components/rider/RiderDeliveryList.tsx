@@ -24,6 +24,9 @@ const RiderDeliveryList = ({ items }: { items: RiderHistoryItem[] }) => {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">#{o.order_number}</span>
                   <OrderStatusBadge status={o.status} className="text-xs" />
+                  {o.order_type === 'manual' && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">WhatsApp order</span>
+                  )}
                 </div>
                 <p className="break-words text-xs text-muted-foreground">
                   {o.vendor?.name || 'Vendor'}

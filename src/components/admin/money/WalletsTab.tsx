@@ -75,6 +75,8 @@ const WalletsTab = () => {
                     {w.total_earned != null && (
                       <p className="text-xs text-muted-foreground">
                         Earned {formatNaira(Number(w.total_earned))} · Withdrawn {formatNaira(Number(w.total_withdrawn ?? 0))}
+                        {/* Riders: hire purchase repayments taken from the wallet */}
+                        {Number(w.total_repaid ?? 0) > 0 && ` · Repaid ${formatNaira(Number(w.total_repaid))}`}
                       </p>
                     )}
                   </div>

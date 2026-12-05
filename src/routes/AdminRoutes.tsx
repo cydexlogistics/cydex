@@ -20,11 +20,15 @@ import AdminRewards from '../pages/admin/Rewards';
 import AdminMessages from '../pages/admin/Messages';
 import AdminSupport from '../pages/admin/Support';
 import AdminBroadcasts from '../pages/admin/Broadcasts';
+import AdminHirePurchase from '../pages/admin/HirePurchase';
+import AdminNewManualOrder from '../pages/admin/NewManualOrder';
+import AdminHirePurchaseDetail from '../pages/admin/HirePurchaseDetail';
 
 const PAGES: [string, JSX.Element][] = [
   ['/', <AdminDashboard />],
   ['/metrics', <AdminMetrics />],
   ['/orders', <AdminOrders />],
+  ['/orders/new', <AdminNewManualOrder />],
   ['/orders/:id', <AdminOrderDetail />],
   ['/payments', <AdminPayments />],
   ['/users', <AdminUsers />],
@@ -35,6 +39,8 @@ const PAGES: [string, JSX.Element][] = [
   ['/vehicles', <AdminVehicles />],
   ['/promotions', <AdminPromotions />],
   ['/rewards', <AdminRewards />],
+  ['/hire-purchase', <AdminHirePurchase />],
+  ['/hire-purchase/:id', <AdminHirePurchaseDetail />],
   ['/broadcasts', <AdminBroadcasts />],
   ['/support', <AdminSupport />],
   ['/messages', <AdminMessages />],

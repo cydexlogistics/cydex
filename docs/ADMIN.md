@@ -11,7 +11,7 @@ Before an action runs, the admin is asked **"Are you sure…?"**. Actions that a
 | Page | What it's for |
 |---|---|
 | **Overview** | A To do list, money for a chosen period, a chart, live numbers and stuck orders. See below. |
-| **Orders** | Every customer order and rider request. Search by order number, customer, vendor, rider or recipient, and filter by status and type. Open an order for its full details and the support actions. |
+| **Orders** | Every customer order, rider request, Cydex Express and **manual log** (a WhatsApp order an admin added). Search by order number, customer, vendor, rider or recipient, and filter by status and type. Open an order for its full details and the support actions. **Add order manually** logs a WhatsApp order: see [Manual orders](#manual-orders-whatsapp). |
 | **Money** | Six tabs: Earnings (the per-order breakdown), Withdrawals (approve or reject), Wallets, Held funds, Customer payments and Rewards (every reward given out). |
 | **Users** | Everyone, with their role, status and verification. Open a person's full details, edit a name or phone, suspend or reinstate customers, and invite or remove admins. |
 | **Verifications** | Review vendors and riders, and manage business categories. See [VERIFICATION.md](VERIFICATION.md). |
@@ -20,6 +20,7 @@ Before an action runs, the admin is asked **"Are you sure…?"**. Actions that a
 | **Riders & vehicles** | The vehicle types riders can register, each with its own price per km, and how long an idle rider stays online. |
 | **Promotions** | Two tabs. **General:** discounts and coupon codes for customers, vendors and riders, with limits, optionally only for some email domains. **Vendor partnerships:** partner vendors with their own commission rates, and promotions for customers ordering from them. |
 | **Rewards** | Two tabs. **Rewards:** achievements for customers, vendors and riders, and daily or weekly challenges for riders, each with a wallet bonus or a personal offer. **Referrals:** the referral reward and goal for each kind of account, and every referral. See below. |
+| **Hire-purchase** | Plans for riders (a bike, a phone) repaid from their wallet: set one up with a breakdown to check before saving, follow repayments, record payments made outside the app. See below. |
 | **Broadcasts** | Announcements to customers, vendors or riders, as a notification, an email or both. |
 | **Support** | Live chats with customers, vendors and riders: pick up a waiting chat, reply, transfer it to another admin or end it, and read past chats. See below. |
 | **Messages** | Messages from the website's contact form: reply by email, mark each one unresolved, in progress or resolved, and keep an internal note. A **Newsletter** tab lists sign-ups, with a CSV download. Admins are notified of each new message, and unresolved ones show in the Overview's To do list. |
@@ -32,9 +33,9 @@ Lists show 10 rows per page, here and across the app (`PAGE_SIZE` in [`src/lib/p
 
 ## Overview
 
-- **To do:** shows lines like "You have 3 verifications to review" or "You have 2 withdrawal requests waiting for approval", plus stuck orders, orders waiting for a rider and failed emails. Each line links to the right page.
+- **To do:** shows lines like "You have 3 verifications to review" or "You have 2 withdrawal requests waiting for approval", plus stuck orders, orders waiting for a rider, riders behind on hire-purchase repayments and failed emails. Each line links to the right page.
 - **Period filter:** All time, This month, Last month, Last 3 months, Last 6 months or Custom dates. It drives the money figures and the chart.
-- **Total transactions:** everything paid through Cydex in the period (customer orders and vendors' rider requests), including payments refunded later. The refunded amount is shown underneath.
+- **Total transactions:** everything paid through Cydex in the period (customer orders, vendors' rider requests, Cydex Express and manual logs of WhatsApp orders, each manual log on the date the order happened), including payments refunded later. The refunded amount is shown underneath, and under the revenue a line says how many were rider requests and manual logs.
 - **Total revenue (Cydex):** Cydex's cut of orders **delivered** in the period, split by where it came from:
   - **From customers:** the Service Charge.
   - **From vendors:** the commission on items, plus the commission on rider requests.
@@ -60,17 +61,17 @@ Lists show 10 rows per page, here and across the app (`PAGE_SIZE` in [`src/lib/p
 
 One row per delivered order (`admin_earnings()`, built on the `order_money_split` view), with the period's totals at the top and bottom, and a CSV download.
 
-| Column | Customer order | Rider request |
-|---|---|---|
-| Paid | Items + delivery fee + Service Charge, paid by the customer | Delivery fee + commission, paid by the vendor |
-| Vendor got | Items − vendor commission | – |
-| Rider got | Rider share of the delivery fee | Same |
-| Cydex from customer | Service Charge | – |
-| Cydex from vendor | Vendor commission | Rider-request commission |
-| Cydex from rider | Delivery fee − rider's share | Same |
-| Cydex total | The three above | The three above |
+| Column | Customer order | Rider request | Manual log (WhatsApp) |
+|---|---|---|---|
+| Paid | Items + delivery fee + Service Charge, paid by the customer | Delivery fee + commission, paid by the vendor | Items + delivery fee + service charge, as the admin entered them |
+| Vendor got | Items − vendor commission | – | Items − Cydex's commission from the vendor |
+| Rider got | Rider share of the delivery fee | Same | Delivery fee − Cydex's commission from the rider |
+| Cydex from customer | Service Charge | – | Service charge |
+| Cydex from vendor | Vendor commission | Rider-request commission | Commission from the vendor |
+| Cydex from rider | Delivery fee − rider's share | Same | Commission from the rider |
+| Cydex total | The three above | The three above | The three above |
 
-Paid always equals Vendor got + Rider got + Cydex total. Refunded orders aren't listed, because nothing was kept.
+Paid always equals Vendor got + Rider got + Cydex total. Refunded orders aren't listed, because nothing was kept. Filter by **Manual logs** to see only WhatsApp orders; for those, "Vendor got" and "Rider got" are what they were due, whether it was paid in the app or outside it (see [Manual orders](#manual-orders-whatsapp)).
 
 ### Withdrawals need an admin
 
@@ -203,12 +204,42 @@ Migration [`20261101100000_support_chat.sql`](../supabase/migrations/20261101100
 - Only the admin can end a chat. Ended chats stay in **Your chats** to read back, with **Chat ended** at the bottom, and a message after that starts a new chat.
 
 **For admins**
-- The list shows each chat's person, whether they're a **customer, vendor or rider**, and its status: **Waiting**, the **full name** of the admin handling it, or **Ended**. Filter by Open, Waiting, Mine, Ended or All, by account type, or search by name, email or phone. **All their chats** on an open chat shows that person's history.
+- The list shows each chat's person, whether they're a **customer, vendor or rider**, and its status: **Waiting**, the **full name** of the admin handling it, or **Ended**. Filter by Open, Waiting, Mine, Ended or All, by account type, or search by name, email or phone. The counts on the filters always show, even on an empty list, and **Waiting** is highlighted when anyone is waiting. **All their chats** on an open chat shows that person's history.
 - **Pick up chat** takes a waiting chat. From then on only that admin can reply, **Transfer** it to another admin (who carries on from there) or **End chat**. Other admins can read it but not reply.
 - If an admin is removed, their open chats go back to **Waiting**.
 - Picking up, transferring and ending are in the activity log.
 
 **Alerts:** each message pushes and chimes for whoever it's for (see [NOTIFICATIONS.md → Support chat](NOTIFICATIONS.md#support-chat)). Messages never appear on the Notifications page. The number on **Support** in the menu counts unread replies for customers, vendors and riders, and for admins the waiting chats plus their own chats with unread messages.
+
+### Hire-purchase
+
+Migration [`20261205000000_hire_purchase.sql`](../supabase/migrations/20261205000000_hire_purchase.sql). **Admin → Hire-purchase → New plan.**
+
+| Field | |
+|---|---|
+| **Rider** | Any registered rider (search by name, email or phone) |
+| **Purpose** | What it's for, e.g. "Electric bike". The rider sees it. |
+| **Amount** | The principal, up to ₦100,000,000 |
+| **Interest** | **Flat on the total:** the rate is charged once on the amount, and the total is split into equal instalments (₦500,000 at 20% = ₦600,000, so 10 monthly instalments of ₦60,000). **Reducing balance:** the rate is charged every period (month, week or day) on the principal still owed, so instalments are equal but hold more interest early on. 0–100%. |
+| **Repayment frequency** | Monthly, weekly or daily |
+| **Number of instalments** | 1–1,000 |
+| **First repayment** | Today or later; the rest follow every month, week or day (31 Jan, 28 Feb, 31 Mar…) |
+| **Note** (optional) | The rider sees it too |
+
+- **Breakdown before saving:** the totals and every instalment (due date, principal, interest, amount), worked out by the database with the same calculation that saves the plan. The last instalment takes any rounding, so the principal adds up exactly.
+- **The list** shows each plan's rider, purpose, how much is paid, the next repayment and anything overdue, with filters (Active, Overdue, Paid off, Cancelled) and search. The figures at the top: active plans, overdue, still to collect and collected.
+- **Repayments are automatic.** Every 15 minutes (`collect-due-instalments`), each instalment that's due is taken from the rider's wallet, but only when the wallet holds all of it. If it doesn't, the instalment is **Overdue**, the rider is told once, and it's taken as soon as the wallet has enough; later instalments wait behind it. Each deduction shows in the rider's wallet transactions on **Earnings** (marked **Hire purchase repayment**, linking to Repayments) ("Hire purchase: Electric bike (instalment 3 of 12)") and they're notified.
+- **On a plan's page:** the schedule with each instalment's status and how it was paid, the rider's wallet balance, and what paying off would cost today.
+  - **Mark paid:** for one instalment paid outside the app (cash or transfer), with an optional reference and note. Nothing is taken from the wallet.
+  - **Record payoff:** the rider paid the whole plan off outside the app.
+  - **Cancel plan** (with a reason the rider sees): nothing more is taken; paid instalments stay paid.
+  - All three are in the activity log.
+- **Elsewhere in admin:** a rider's page in **Users** lists their plans; **Money → Wallets** shows what each rider has repaid next to earned and withdrawn; the **Activity log** links each hire-purchase action to its plan.
+- **Withdrawals** (migration [`20261205200000_hire_purchase_withdrawals.sql`](../supabase/migrations/20261205200000_hire_purchase_withdrawals.sql)): a rider with an **overdue** repayment can't withdraw until it's paid, and the **next** repayment of each active plan stays in their wallet; they can withdraw the rest. Their Earnings page shows how much they can withdraw and why, and `request_payout` refuses anything more.
+- **Progress** counts interest waived by paying off early as settled, so a paid-off plan shows 100%.
+- **Paying off (liquidating):** the rider pays only the principal still owed, with no more interest. Instalments already due when they pay off are paid in full.
+
+**Riders** on an active plan get **Repayments** in their menu (no one else sees it, and the page sends anyone else to their dashboard): each plan's purpose, total, paid, what's left, the next repayment, any overdue amount and the full schedule. Two buttons: **Repay now** pays the next instalment from their wallet (ahead of its date, or one that's overdue), and **Pay off** pays the plan off as above. A plan closes by itself once everything is paid; when a rider has no active plan left, Repayments leaves their menu.
 
 ### Business and product categories
 
@@ -232,6 +263,47 @@ Actions:
 - **Cancel & refund** (any open order, with a reason). `admin_cancel_order` cancels the order and its delivery, and refunds through `refund_order`: to the customer's wallet, or to the vendor's for a rider request. The customer, vendor and rider are told "Cancelled by Cydex" with the reason.
 - **Relieve or reassign the rider:** see [ORDER_FLOW.md → Admin tools](ORDER_FLOW.md#admin-tools).
 - **Unlock a code** after 5 wrong tries (`admin_unlock_handover_code`).
+
+## Manual orders (WhatsApp)
+
+Most customers still order on WhatsApp. Those orders never pass through the app, so they were missing from the order count and revenue. **Admin → Orders → Add order manually** logs one after it's been delivered. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql).
+
+It's a new order type, **manual log** (`orders.order_type = 'manual'`), shown with a **Manual log** badge next to Rider request and Cydex Express, and as a **Manual logs** filter on Orders and Money → Earnings. It isn't a new order: it's saved already **delivered** and **paid**, so no rider is alerted, nobody gets the usual order-status notifications, and there's nothing to cancel or refund.
+
+| Field | |
+|---|---|
+| **Date of order** (and time, Nigerian time) | When it happened, today or earlier. It counts in that day's figures, not the day it was logged. Its order number carries that date too. |
+| **Vendor** | A registered vendor (search by name, email or phone) |
+| **Rider** | A registered rider |
+| **Customer's phone number** | Required. The customer has no Cydex account. |
+| **Customer's name** | Optional |
+| **Delivery location** | Picked on the map, as in Request Rider, with optional directions |
+| **Delivery fee** | Required. What the customer paid for delivery. With no commission, the rider gets all of it. |
+| **Cydex commission from rider** | Optional (₦0 today). Cydex's cut of the delivery fee. |
+| **Service charge from customer** | Optional (₦0 today) |
+| **Items value** | Optional. What the customer paid for the items through Cydex. Leave empty when they paid the vendor directly. |
+| **Cydex commission from vendor** | Optional. Cydex's cut of the items. |
+| **Note** | Optional, e.g. what was delivered |
+
+All amounts are typed in naira, not percentages. A breakdown beside the form shows what the customer paid, what the vendor and rider got and what Cydex kept. The database checks it again (a commission can't be more than what it's taken from, and the date can't be in the future).
+
+**Wallets: off unless ticked.** Under **Wallets** there's one box for the vendor and one for the rider, both unticked by default:
+
+| | Unticked (default) | Ticked |
+|---|---|---|
+| **Their wallet** | Nothing added: they were paid outside the app | What they got is added: the vendor's as a **sale**, the rider's as a **delivery earning** ("Delivery for WhatsApp order ORD-… (12 Nov 2026)") |
+| **Do they see the order?** | No. It counts for Cydex only. | Yes: in their Orders (vendors, marked **WhatsApp order**) or deliveries (riders), in their wallet transactions and in their figures (vendor sales stats, rider trip count) |
+| **Notified?** | No | Yes: "Order added to your wallet" / "Earning added to your wallet" |
+
+Each box can be ticked on its own. A box can't be ticked when there's nothing to credit (no items value for the vendor; ₦0 left for the rider). Money credited this way can be withdrawn like any other, and a rider's credit can go to an overdue hire-purchase instalment.
+
+**What it doesn't count towards:** rewards, rider challenges and referral goals (they're for orders placed in the app), vendor and rider fulfilment rates on the Metrics page, and stuck-order alerts.
+
+**On the order's page:** the customer's phone, the vendor and rider, the drop-off, what was paid ("Paid outside the app"), the split, which wallets were credited, and **Logged manually by** in the timeline. There are no handover codes.
+
+**Remove** (with a reason): for an order logged by mistake. It comes off the orders list and the figures. If a wallet was credited, the money is taken back first, shown in their transactions as "Removed: WhatsApp order ORD-… (reason)", and they're told why. If they've already withdrawn or spent it, it can't be removed until that's sorted out with them. To correct a manual log, remove it and log it again.
+
+Logging and removing are both in the activity log.
 
 ## Users
 
@@ -261,7 +333,7 @@ The **Emails** page lists `email_outbox`, failed emails first. **Retry** (`admin
 
 ## Activity log
 
-Every admin action is written to `audit_logs` with the admin, what they did, the target and the reason or values. This covers verification decisions, cancellations, relieving and reassigning riders, unlocking codes, approving and rejecting withdrawals, pricing changes, suspensions, hiding reviews, email retries and admin invites.
+Every admin action is written to `audit_logs` with the admin, what they did, the target and the reason or values. This covers verification decisions, cancellations, relieving and reassigning riders, unlocking codes, approving and rejecting withdrawals, pricing changes, suspensions, hiding reviews, email retries, admin invites, hire-purchase plans (set up, instalment marked paid, payoff recorded, cancelled) and manual orders (logged, removed). Each links to its order or plan, except a removed manual order, which no longer exists.
 
 ## Deploying
 

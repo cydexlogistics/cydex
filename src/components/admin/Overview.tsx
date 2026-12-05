@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
   AlertTriangle, ArrowRightLeft, Banknote, Bell, Bike, CheckCircle2, ChevronRight, Clock, Landmark, Mail, Package,
-  Inbox, ShieldCheck, Store, Truck, UserCheck, Wallet,
+  HandCoins, Inbox, ShieldCheck, Store, Truck, UserCheck, Wallet,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ interface DashboardStats {
   from: string;
   to: string;
   bucket: 'day' | 'month';
-  transactions: { count: number; amount: number; refunded_count: number; refunded_amount: number; rider_requests: number };
+  transactions: { count: number; amount: number; refunded_count: number; refunded_amount: number; rider_requests: number; manual_orders?: number };
   delivered_orders: number;
   revenue: {
     from_customers: number; from_vendors: number; from_riders: number; from_withdrawals: number;
@@ -121,6 +121,17 @@ const Overview = () => {
     },
   });
 
+  // Hire purchase instalments the riders' wallets couldn't cover
+  const { data: hirePurchase } = useQuery({
+    queryKey: ['admin-hire-purchase-summary'],
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_hire_purchase_summary');
+      if (error) throw error;
+      return data as unknown as { overdue_plans: number; overdue_instalments: number; overdue_amount: number };
+    },
+  });
+
   const s = stats;
   const revenue = Number(s?.revenue.total ?? 0);
   const share = (part: number) => (revenue > 0 ? Math.round((part / revenue) * 100) : 0);
@@ -148,6 +159,10 @@ const Overview = () => {
     attention.length > 0 && {
       icon: AlertTriangle, to: '#attention',
       text: `${plural(attention.length, 'order')} ${attention.length === 1 ? 'needs' : 'need'} attention`,
+    },
+    (hirePurchase?.overdue_plans ?? 0) > 0 && {
+      icon: HandCoins, to: '/admin/hire-purchase?status=overdue',
+      text: `${plural(hirePurchase!.overdue_plans, 'rider')} behind on hire-purchase repayments (${nairaWhole(hirePurchase!.overdue_amount)} overdue)`,
     },
     s.awaiting_rider > 0 && {
       icon: Clock, to: '/admin/orders?status=ready_for_pickup',
@@ -337,8 +352,13 @@ const Overview = () => {
               <span className="font-semibold">Total</span>
               <span className="text-lg font-bold">{nairaWhole(revenue)}</span>
             </div>
-            {!!s?.transactions.rider_requests && (
-              <p className="text-xs text-muted-foreground">Includes {s.transactions.rider_requests} rider requests.</p>
+            {(!!s?.transactions.rider_requests || !!s?.transactions.manual_orders) && (
+              <p className="text-xs text-muted-foreground">
+                Includes {[
+                  s?.transactions.rider_requests ? `${s.transactions.rider_requests} rider requests` : null,
+                  s?.transactions.manual_orders ? `${s.transactions.manual_orders} manual logs (WhatsApp orders)` : null,
+                ].filter(Boolean).join(' and ')}.
+              </p>
             )}
           </CardContent>
         </Card>

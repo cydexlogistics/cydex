@@ -36,12 +36,19 @@ const ACTIONS: Record<string, string> = {
   create_business_category: 'Added a business category',
   create_promotion: 'Created a promotion',
   update_promotion: 'Changed a promotion',
+  hire_purchase_created: 'Set up a hire purchase plan',
+  hire_purchase_instalment_paid: 'Marked a hire purchase instalment paid',
+  hire_purchase_paid_off: 'Recorded a hire purchase payoff',
+  hire_purchase_cancelled: 'Cancelled a hire purchase plan',
+  log_manual_order: 'Logged an order manually',
+  delete_manual_order: 'Removed a manual order',
 };
 
 const details = (v: Record<string, unknown> | null) => {
   if (!v) return null;
-  const parts = [v.reason && `“${v.reason}”`, v.email, v.note && `Note: ${v.note}`, v.result && `Result: ${v.result}`,
-    typeof v.amount !== 'undefined' && `₦${Number(v.amount).toLocaleString()}`].filter(Boolean);
+  const parts = [v.order_number && `#${v.order_number}`, v.purpose && `${v.purpose}`, v.instalment_no && `Instalment ${v.instalment_no}`, v.reason && `“${v.reason}”`, v.email, v.note && `Note: ${v.note}`, v.result && `Result: ${v.result}`,
+    typeof v.amount !== 'undefined' && `₦${Number(v.amount).toLocaleString()}`,
+    typeof v.total !== 'undefined' && `₦${Number(v.total).toLocaleString()} paid`].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 };
 
@@ -90,8 +97,12 @@ const AdminActivity = () => {
                     <p className="text-sm">
                       <span className="font-medium">{l.admin?.name ?? l.admin?.email ?? 'Admin'}</span>{' '}
                       <span className="text-muted-foreground">{(ACTIONS[l.action] ?? l.action.replace(/_/g, ' ')).replace(/^./, (c) => c.toLowerCase())}</span>
-                      {l.target_type === 'order' && l.target_id && (
+                      {/* A removed manual order no longer exists */}
+                      {l.target_type === 'order' && l.target_id && l.action !== 'delete_manual_order' && (
                         <> · <Link to={`/admin/orders/${l.target_id}`} className="text-primary hover:underline">view order</Link></>
+                      )}
+                      {l.target_type === 'hire_purchase' && l.target_id && (
+                        <> · <Link to={`/admin/hire-purchase/${l.target_id}`} className="text-primary hover:underline">view plan</Link></>
                       )}
                     </p>
                     {extra && <p className="break-words text-xs text-muted-foreground">{extra}</p>}

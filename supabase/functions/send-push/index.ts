@@ -71,6 +71,8 @@ const sendNotification = async (db: SupabaseClient, notificationId: string) => {
   const url = orderId && ORDER_LINKS[role] ? ORDER_LINKS[role](orderId, n.type)
     // "Incoming order": go online from the dashboard
     : role === 'rider' && n.type === 'incoming_order' ? '/rider'
+    // Hire purchase repayments, overdue reminders and plan changes
+    : role === 'rider' && n.type === 'hire_purchase' ? '/rider/repayments'
     : (role === 'admin' && ADMIN_LINKS[n.type]) || `/${role || 'customer'}/notifications`;
   // Unread count for the badge on the installed app's icon
   const { count: unread } = await db.from('notifications')

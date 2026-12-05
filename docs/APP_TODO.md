@@ -45,21 +45,21 @@ Everything needed to go live (accounts, environment variables, Supabase settings
 
 - [ ] **Push notifications:** alerts for new incoming orders when the app is closed (in-app notifications already exist).
 - [ ] **In-app subscriptions:** vendors pay a monthly subscription fee to access services for their business.
-- [ ] **Off-app order entry:** bring WhatsApp and phone orders into the same records as app orders.
+- [ ] **Off-app order entry:** bring WhatsApp and phone orders into the same records as app orders. Admins can already log them (Admin → Orders → Add order manually); vendors entering their own isn't built.
 - [ ] **Direct rider access:** assign off-app orders to Cydex riders. Available only to subscribed vendors.
 
 ## Riders
 
 - [ ] **Automatic assignment:** offer each order to one specific rider with a time limit to accept, instead of leaving it in a shared pool.
 - [ ] **Automatic reassignment:** a rejected or timed-out order goes straight to the next nearby rider.
-- [ ] **Repayment visibility:** show the weekly hire-purchase deduction and the weeks left until the rider owns their bicycle, in Earnings.
+- [x] **Repayment visibility:** done. Riders on a plan get **Repayments** (each plan, what's left, the next repayment, the full schedule), and each deduction shows in their Earnings transactions. See [ADMIN.md → Hire-purchase](ADMIN.md#hire-purchase).
 - [ ] **Scheduled pickups:** see and accept scheduled pickups in advance, with a reminder before the pickup time. Goes with the customer **Schedule pickup** above.
 
 ## Admin
 
 - [x] **Payout approval:** done. Every withdrawal waits for an admin (Admin → Money → Withdrawals). See [ADMIN.md](ADMIN.md#withdrawals-need-an-admin).
-- [ ] **Hire-purchase ledger:** weekly deductions and weeks remaining to ownership for every financed bicycle.
-- [ ] **Manual order entry:** put WhatsApp and phone orders into the same records as app orders.
+- [x] **Hire-purchase ledger:** done (Admin → Hire-purchase): every plan's repayments, what's overdue and what's left, with daily, weekly or monthly repayments. See [ADMIN.md → Hire-purchase](ADMIN.md#hire-purchase).
+- [x] **Manual order entry:** done (Admin → Orders → Add order manually). WhatsApp orders count in orders and revenue as **manual logs**; wallets are credited only if ticked. See [ADMIN.md → Manual orders](ADMIN.md#manual-orders-whatsapp).
 - [x] **Fare settings screen:** done (Admin → Pricing, with history). See [ADMIN.md → Pricing](ADMIN.md#pricing).
 - [x] **Delivery intervention:** stuck orders are flagged on the Overview; admins can relieve or reassign the rider, unlock codes, and cancel and refund. Disputes still need a process (who decides, and what evidence).
 - [x] **Platform-wide reporting:** Overview (with period filter) and the Earnings breakdown with CSV export.

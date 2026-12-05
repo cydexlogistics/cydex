@@ -12,6 +12,7 @@ import CurrentDeliveries from '../pages/rider/CurrentDeliveries';
 import RiderEarnings from '../pages/rider/Earnings';
 import RiderProfile from '../pages/rider/Profile';
 import RiderOrderDetail from '../pages/rider/OrderDetail';
+import Repayments from '../pages/rider/Repayments';
 
 const RiderRoutes = () => {
   return (
@@ -103,6 +104,14 @@ const RiderRoutes = () => {
             <Notifications />
           </ProtectedRoute>
         } 
+      />
+      <Route
+        path="/repayments"
+        element={
+          <ProtectedRoute allowedRoles={['RIDER']}>
+            <Repayments />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/support"

@@ -21,9 +21,12 @@ import { toast } from 'sonner';
 import RecentTransactions from '@/components/rider/earnings/RecentTransactions';
 import RiderBankAccounts from '@/components/rider/RiderBankAccounts';
 import WithdrawalBreakdown from '@/components/wallet/WithdrawalBreakdown';
-import { belowMinimumPayout, MIN_PAYOUT_AMOUNT } from '@/lib/pricing';
+import { belowMinimumPayout, formatNaira, MIN_PAYOUT_AMOUNT } from '@/lib/pricing';
+import { format } from 'date-fns';
 import { useRiderPendingEarnings, useRiderPerformance } from '@/hooks/rider/useRiderPerformance';
 import { useRiderDeliveryGoal } from '@/hooks/rider/useRiderDeliveryGoal';
+import { useMyHirePurchases } from '@/hooks/useMyHirePurchases';
+import { Link } from 'react-router-dom';
 
 // Start of the period the earnings tabs show (same periods as the earnings figures)
 const periodStart = (period: 'today' | 'week' | 'month') => {
@@ -31,6 +34,29 @@ const periodStart = (period: 'today' | 'week' | 'month') => {
   if (period === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (period === 'week') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
   return new Date(now.getFullYear(), now.getMonth(), 1);
+};
+
+// Why some of the wallet can't be withdrawn: an overdue hire purchase
+// repayment, or the next one kept back for when it's due
+const HirePurchaseHoldNote = ({ overdue, reserved, nextDue }: { overdue: number; reserved: number; nextDue: string | null }) => {
+  if (overdue > 0) {
+    return (
+      <p className="mt-2 rounded-md border border-red-500/40 bg-red-500/5 p-2 text-xs text-red-700 dark:text-red-400">
+        You have an overdue hire purchase repayment of {formatNaira(overdue)}. Withdrawals are paused until it's paid.{' '}
+        <Link to="/rider/repayments" className="font-medium underline">Go to Repayments</Link>
+      </p>
+    );
+  }
+  if (reserved > 0) {
+    return (
+      <p className="mt-2 text-xs text-muted-foreground">
+        {formatNaira(reserved)} stays in your wallet for your next hire purchase repayment
+        {nextDue ? ` on ${format(new Date(`${nextDue}T12:00:00`), 'd MMM yyyy')}` : ''}.{' '}
+        <Link to="/rider/repayments" className="text-primary underline">Repayments</Link>
+      </p>
+    );
+  }
+  return null;
 };
 
 const EarningsPage = () => {
@@ -63,6 +89,13 @@ const EarningsPage = () => {
   const { data: pending, refetch: refetchPending } = useRiderPendingEarnings();
   // Set by the rider on their profile
   const { goal: dailyGoal } = useRiderDeliveryGoal();
+  // Hire purchase: an overdue repayment blocks withdrawals, and the next
+  // repayment stays in the wallet (request_payout checks the same)
+  const { data: hirePurchases, refetch: refetchHirePurchases } = useMyHirePurchases();
+  const hold = hirePurchases?.withdrawal_hold;
+  const overdueRepayment = Number(hold?.overdue_amount ?? 0);
+  const reservedForRepayment = Number(hold?.reserved ?? 0);
+  const withdrawable = overdueRepayment > 0 ? 0 : Math.max(0, walletBalance.available_balance - reservedForRepayment);
   const [showWithdrawDialog, setShowWithdrawDialog] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [showAddBankDialog, setShowAddBankDialog] = useState(false);
@@ -88,7 +121,8 @@ const EarningsPage = () => {
         refetch.monthlyEarnings(),
         refreshWalletData(),
         refetchPerformance(),
-        refetchPending()
+        refetchPending(),
+        refetchHirePurchases()
       ]);
       toast.success('Earnings refreshed');
     } catch (error) {
@@ -101,6 +135,14 @@ const EarningsPage = () => {
   const handleRequestWithdrawal = async () => {
     if (!withdrawAmount) {
       toast.error('Please enter an amount');
+      return;
+    }
+    if (overdueRepayment > 0) {
+      toast.error(`You have an overdue hire purchase repayment of ${formatNaira(overdueRepayment)}. Pay it from Repayments before you withdraw.`);
+      return;
+    }
+    if (parseFloat(withdrawAmount) > withdrawable) {
+      toast.error(`You can withdraw up to ${formatNaira(withdrawable)}. ${formatNaira(reservedForRepayment)} stays in your wallet for your next hire purchase repayment.`);
       return;
     }
     if (belowMinimumPayout(withdrawAmount)) {
@@ -253,7 +295,7 @@ const EarningsPage = () => {
                     variant="outline" 
                     size="sm" 
                     className="w-full mt-2 h-7 text-xs"
-                    disabled={walletBalance.available_balance <= 0}
+                    disabled={withdrawable <= 0}
                   >
                     Withdraw
                   </Button>
@@ -276,10 +318,13 @@ const EarningsPage = () => {
                         onChange={(e) => setWithdrawAmount(e.target.value)}
                       />
                       <p className="text-sm text-muted-foreground mt-1">
-                        Available: {formatCurrency(walletBalance.available_balance)}
+                        {reservedForRepayment > 0 || overdueRepayment > 0
+                          ? <>You can withdraw: {formatCurrency(withdrawable)}</>
+                          : <>Available: {formatCurrency(walletBalance.available_balance)}</>}
                       </p>
+                      <HirePurchaseHoldNote overdue={overdueRepayment} reserved={reservedForRepayment} nextDue={hold?.next_due_date ?? null} />
                       <div className="mt-3">
-                        <WithdrawalBreakdown amount={withdrawAmount} available={walletBalance.available_balance} />
+                        <WithdrawalBreakdown amount={withdrawAmount} available={withdrawable} />
                       </div>
                       {bankAccounts.length > 0 && (
                         <p className="text-xs text-gray-400 mt-2">
@@ -463,13 +508,14 @@ const EarningsPage = () => {
               <span className="font-bold text-sm">Total Balance</span>
               <span className="text-base font-bold">{formatCurrency(walletBalance.available_balance + (pending?.amount ?? 0))}</span>
             </div>
+            <HirePurchaseHoldNote overdue={overdueRepayment} reserved={reservedForRepayment} nextDue={hold?.next_due_date ?? null} />
             <div className="pt-2">
               <Dialog open={showWithdrawDialog} onOpenChange={setShowWithdrawDialog}>
                 <DialogTrigger asChild>
                   <Button 
                     className="w-full" 
                     size="sm"
-                    disabled={walletBalance.available_balance <= 0}
+                    disabled={withdrawable <= 0}
                   >
                     <ArrowDown className="h-3 w-3 mr-2" />
                     Withdraw Funds
