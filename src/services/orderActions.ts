@@ -14,6 +14,7 @@ async function run<T>(call: PromiseLike<{ data: T; error: { message: string } | 
 export const orderActions = {
   // Vendor
   accept: (orderId: string) => run(supabase.rpc('vendor_accept_order', { p_order_id: orderId })),
+  /** Delivery orders: records that it's ready and tells the rider (the status doesn't change) */
   markReady: (orderId: string) => run(supabase.rpc('vendor_mark_ready', { p_order_id: orderId })),
   reject: (orderId: string, reason?: string) =>
     run(supabase.rpc('vendor_reject_order', { p_order_id: orderId, p_reason: reason })),
@@ -35,6 +36,8 @@ export const orderActions = {
   // Rider
   riderAccept: (orderId: string) => run(supabase.rpc('rider_accept_order', { p_order_id: orderId })),
   startPickup: (orderId: string) => run(supabase.rpc('rider_start_pickup', { p_order_id: orderId })),
+  /** "I'm at the vendor" (or the Express pickup point): tells the vendor or sender */
+  atVendor: (orderId: string) => run(supabase.rpc('rider_at_vendor', { p_order_id: orderId })),
   /** The customer's delivery code. Resolves false if the code is wrong. */
   confirmDelivery: (orderId: string, code: string) =>
     run(supabase.rpc('rider_confirm_delivery', { p_order_id: orderId, p_code: code })),

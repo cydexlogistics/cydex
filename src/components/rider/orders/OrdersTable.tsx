@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Package, Clock, MapPin, AlertCircle, Eye } from 'lucide-react';
 import { DeliveryData } from '@/hooks/useRiderData';
+import { stillPreparing } from '@/lib/orderStatus';
 import { OrderDetailModal } from '@/components/rider/OrderDetailModal';
 import { formatNaira } from '@/lib/pricing';
 import { useRiderLocation } from '@/hooks/useRiderLocation';
@@ -164,6 +165,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                         })}
                       </span>
                     </div>
+                    {stillPreparing(order.order) && <p className="text-xs text-amber-600">Being prepared</p>}
                     <p className="text-xs text-muted-foreground">
                       Est. delivery: {new Date(order.estimated_delivery_time).toLocaleTimeString([], {
                         hour: '2-digit',

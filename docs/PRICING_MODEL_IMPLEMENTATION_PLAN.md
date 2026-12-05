@@ -1,6 +1,6 @@
 # Pricing and Order Dispatch
 
-How Cydex prices orders, how the money is split, which vendors customers can order from, and which riders see an order, as of October 2026.
+How Cydex prices orders, how the money is split, which vendors customers can order from, and which riders see an order, as of December 2026.
 
 This doc replaces the two earlier plans, `PRICING_IMPLEMENTATION_PLAN.md` and the previous version of this file. The earlier tiered-pricing model is summarised under [Earlier ideas](#earlier-ideas-not-current-decisions).
 
@@ -17,7 +17,7 @@ This doc replaces the two earlier plans, `PRICING_IMPLEMENTATION_PLAN.md` and th
 | Customer radius | Customers only see, and can only order from, vendors **within the longest trip of any active delivery mode** of their delivery address (5 km to start with) |
 | Rider radius | Riders only see, and can only accept, orders whose pickup is **within 5 km** of their live location and whose trip their vehicle covers |
 | Rider online status | **Automatic.** Online while the rider's live location is coming through, offline once it stops or after 30 idle minutes |
-| Minimum withdrawal | **₦3,000** for vendors and riders (`app_config.min_payout_amount`) |
+| Minimum withdrawal | **₦3,000** for vendors and riders (`app_config.min_payout_amount`). A rider on a hire-purchase plan can't withdraw while a repayment is overdue, and the next repayment of each plan stays in their wallet (see [ADMIN.md → Hire-purchase](ADMIN.md#hire-purchase)). |
 
 ## What the customer pays
 
@@ -29,7 +29,7 @@ total          = items total + service charge + delivery fee − any promotion o
 
 - **Distance** is straight-line, from the vendor's store address to the customer's chosen delivery address, to the nearest 10 m (2 decimal places in km).
 - **The customer picks a delivery mode** (walking shows as "EcoChampions", bicycle is the default). Its price per km and its longest trip come from the vehicle type. See [ORDER_FLOW.md → Delivery fee](ORDER_FLOW.md#delivery-fee).
-- **A promotion or coupon** can take money off the Service Charge, the delivery fee or the items (one discount per order). See [ORDER_FLOW.md → Promotions and coupons](ORDER_FLOW.md#promotions-and-coupons).
+- **A promotion or coupon** can take money off the Service Charge, the delivery fee or the items (one discount per order). A customer promotion can have a **minimum order** (`promotions.min_order_amount`): the items, after product discounts, must come to at least that much. See [ORDER_FLOW.md → Promotions and coupons](ORDER_FLOW.md#promotions-and-coupons).
 - **The wallet pays first,** and Squad only the rest.
 - **Every amount is exact**, to the kobo.
 
@@ -44,7 +44,7 @@ Examples at ₦200 per km (no promotion):
 ### Where customers see it
 Each of these shows **Items, Service Charge, Delivery (x km), Total** using [`PriceBreakdown.tsx`](../src/components/customer/PriceBreakdown.tsx):
 - **Cart:** priced for the default address ([`ShoppingCartSidebar.tsx`](../src/components/customer/ShoppingCartSidebar.tsx)).
-- **Checkout, "Deliver to" step:** priced for whichever saved address is selected, with the delivery mode, coupon field and wallet / card split. **Deliver here** is disabled if the vendor is too far for every delivery mode, is closed, has no rider free, or has no store location ([`ConfirmDeliveryAddressDialog.tsx`](../src/components/customer/address/ConfirmDeliveryAddressDialog.tsx)).
+- **Checkout, "Deliver to" step:** priced for whichever saved address is selected, with the delivery mode, coupon field and wallet / card split. **Deliver here** is disabled if the vendor is too far for every delivery mode, is closed, has no rider free, or has no store location ([`ConfirmDeliveryAddressDialog.tsx`](../src/components/customer/address/ConfirmDeliveryAddressDialog.tsx)). When no rider is free, the app first calls `call_riders_online()`, which sends every verified rider who isn't online an **Incoming order** notification (at most once every 10 minutes each), and shows "Looking for a rider near you…" for up to a minute, re-checking every 10 seconds ([`useRiderSearch.ts`](../src/hooks/useRiderSearch.ts)). Only if no rider comes online is Deliver here disabled. See [ORDER_FLOW.md → Checkout](ORDER_FLOW.md#checkout).
 - **Order detail:** the stored amounts ([`OrderSummary.tsx`](../src/components/customer/OrderSummary.tsx)).
 
 There's no separate Pricing page in the customer app.
@@ -105,6 +105,10 @@ Promotions can change this: a business-funded discount comes off the vendor's pa
 ## Rider requests (vendors)
 
 When a vendor requests a rider for their own customer's order, they pay **the delivery fee (same formula as above) plus a 10% commission on it**. Settings: `pricing_config.rider_request_commission_rate`, 0.10. The rider still gets 85% of the delivery fee, so on a ₦1,000 fee the vendor pays ₦1,100, the rider gets ₦850 and Cydex keeps ₦250. See [ORDER_FLOW.md → Request a rider](ORDER_FLOW.md#request-a-rider). **Cydex Express** (a customer sending their own item) pays the delivery fee plus a 15% Service Charge on it, and a vendor can send a **batch** of up to 5 drop-offs in one trip; see [ORDER_FLOW.md → Cydex Express](ORDER_FLOW.md#cydex-express).
+
+## Manual orders (WhatsApp)
+
+Orders taken on WhatsApp are logged by an admin after delivery (**Admin → Orders → Add order manually**, `orders.order_type = 'manual'`). None of the formulas above apply: the admin types every amount in naira (the delivery fee, and optionally Cydex's commission from the rider, a service charge, the items value and Cydex's commission from the vendor). The split is saved in an already-released `payment_holds` row, so it counts in the Overview and Earnings. The vendor's and rider's wallets are credited only if the admin ticks them. See [ORDER_FLOW.md → Manual orders](ORDER_FLOW.md#manual-orders-whatsapp) and [ADMIN.md → Manual orders](ADMIN.md#manual-orders-whatsapp).
 
 ## Customer radius
 

@@ -13,7 +13,7 @@ import OrderStatusBadge from '@/components/orders/OrderStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import HandoverCodeDialog from '@/components/orders/HandoverCodeDialog';
 import { orderActions } from '@/services/orderActions';
-import { IN_PROGRESS_STATUSES, type OrderStatus } from '@/lib/orderStatus';
+import { AWAITING_PICKUP_STATUSES, IN_PROGRESS_STATUSES, vendorCanMarkReady, type OrderStatus } from '@/lib/orderStatus';
 import PagedList from '@/components/ui/paged-list';
 import RiderRequestHistory from '@/components/vendor/rider-requests/RiderRequestHistory';
 
@@ -78,6 +78,7 @@ const OrdersPageReal = () => {
             <span className="font-semibold">#{order.order_number}</span>
             <OrderStatusBadge status={order.status} />
             {order.order_type === 'manual' && <Badge variant="outline">WhatsApp order</Badge>}
+            {order.status === 'at_vendor' && <Badge className="bg-primary text-black">Rider is here</Badge>}
           </div>
           <p className="text-sm text-muted-foreground">
             Customer: {order.customer?.name || order.customer?.email || 'Customer'}
@@ -114,7 +115,7 @@ const OrdersPageReal = () => {
               Accept
             </Button>
           )}
-          {order.status === 'accepted' && (
+          {vendorCanMarkReady(order) && (
             <Button
               size="sm"
               variant="outline"
@@ -126,7 +127,7 @@ const OrdersPageReal = () => {
               Ready for Pickup
             </Button>
           )}
-          {(order.status === 'rider_assigned' || order.status === 'picking_up') && (
+          {AWAITING_PICKUP_STATUSES.includes(order.status as OrderStatus) && (
             <Button
               size="sm"
               onClick={(e) => {

@@ -11,6 +11,7 @@ import OrderStatusBadge from '@/components/orders/OrderStatusBadge';
 import RiderDeliveryActions from '@/components/rider/RiderDeliveryActions';
 import { RiderEarningsBreakdown } from '@/components/orders/EarningsBreakdown';
 import PickupDetails from '@/components/rider/PickupDetails';
+import { RIDER_ACTIVE_STATUSES, type OrderStatus } from '@/lib/orderStatus';
 
 const RiderOrderDetail = () => {
   const { orderId } = useParams<{ orderId: string }>();
@@ -43,7 +44,7 @@ const RiderOrderDetail = () => {
         </div>
 
         {/* Next step */}
-        {['rider_assigned', 'picking_up', 'out_for_delivery', 'arrived'].includes(order.status) && (
+        {RIDER_ACTIVE_STATUSES.includes(order.status as OrderStatus) && (
           <Card>
             <CardContent className="pt-6">
               <RiderDeliveryActions

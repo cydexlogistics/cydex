@@ -36,6 +36,7 @@ const ACTIONS: Record<string, string> = {
   create_business_category: 'Added a business category',
   create_promotion: 'Created a promotion',
   update_promotion: 'Changed a promotion',
+  register_user: 'Registered a vendor or rider',
   hire_purchase_created: 'Set up a hire purchase plan',
   hire_purchase_instalment_paid: 'Marked a hire purchase instalment paid',
   hire_purchase_paid_off: 'Recorded a hire purchase payoff',
@@ -100,6 +101,9 @@ const AdminActivity = () => {
                       {/* A removed manual order no longer exists */}
                       {l.target_type === 'order' && l.target_id && l.action !== 'delete_manual_order' && (
                         <> · <Link to={`/admin/orders/${l.target_id}`} className="text-primary hover:underline">view order</Link></>
+                      )}
+                      {l.target_type === 'profile' && l.target_id && (
+                        <> · <Link to={`/admin/users/${l.target_id}`} className="text-primary hover:underline">view account</Link></>
                       )}
                       {l.target_type === 'hire_purchase' && l.target_id && (
                         <> · <Link to={`/admin/hire-purchase/${l.target_id}`} className="text-primary hover:underline">view plan</Link></>

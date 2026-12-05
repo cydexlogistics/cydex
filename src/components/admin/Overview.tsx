@@ -165,7 +165,7 @@ const Overview = () => {
       text: `${plural(hirePurchase!.overdue_plans, 'rider')} behind on hire-purchase repayments (${nairaWhole(hirePurchase!.overdue_amount)} overdue)`,
     },
     s.awaiting_rider > 0 && {
-      icon: Clock, to: '/admin/orders?status=ready_for_pickup',
+      icon: Clock, to: '/admin/orders?status=awaiting_rider',
       text: `${plural(s.awaiting_rider, 'order')} waiting for a rider`,
     },
     s.failed_emails > 0 && {
@@ -370,7 +370,7 @@ const Overview = () => {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Orders today" icon={Package} value={dash ?? s?.orders_today} to="/admin/orders" />
           <Stat label="Active deliveries" icon={Truck} value={dash ?? s?.active_deliveries} to="/admin/orders?status=out_for_delivery" />
-          <Stat label="Waiting for a rider" icon={Clock} value={dash ?? s?.awaiting_rider} to="/admin/orders?status=ready_for_pickup"
+          <Stat label="Waiting for a rider" icon={Clock} value={dash ?? s?.awaiting_rider} to="/admin/orders?status=awaiting_rider"
             highlight={!!s?.awaiting_rider} />
           <Stat label="Riders online" icon={Bike} value={dash ?? s?.online_riders} />
           <Stat label="Verifications to review" icon={ShieldCheck} value={dash ?? s?.pending_verifications} to="/admin/verifications"

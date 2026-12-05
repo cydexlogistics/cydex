@@ -9,9 +9,11 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { errorMessage } from '@/lib/address';
 
-// Where the links in password-reset and admin-invite emails land. The link
-// signs them in; here they choose a password. After a reset they're signed out
-// and sent to the login page to log in with it; invited admins go straight to
+// Where the links in password-reset and admin-invite emails land, and the
+// "confirm your email" link of vendors and riders an admin registered (they
+// never chose a password). The link signs them in; here they choose a
+// password. After a reset they're signed out and sent to the login page to log
+// in with it; invited admins and registered vendors and riders go straight to
 // their dashboard.
 const SetPassword = () => {
   const navigate = useNavigate();
@@ -19,7 +21,11 @@ const SetPassword = () => {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
-  const invited = typeof window !== 'undefined' && window.location.hash.includes('type=invite');
+  const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  const invited = hash.includes('type=invite');
+  // A vendor or rider an admin registered, confirming their email
+  const registered = hash.includes('type=signup');
+  const joining = invited || registered;
 
   useEffect(() => {
     let done = false;
@@ -43,7 +49,7 @@ const SetPassword = () => {
     try {
       const { data, error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      if (!invited) {
+      if (!joining) {
         await supabase.auth.signOut();
         toast.success('Password updated. Log in with your new password.');
         navigate('/auth', { replace: true });
@@ -51,7 +57,7 @@ const SetPassword = () => {
       }
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).single();
       const role = String(profile?.role ?? 'customer').toLowerCase();
-      toast.success('Welcome to the Cydex team');
+      toast.success(invited ? 'Welcome to the Cydex team' : 'Welcome to Cydex');
       // Full load so the app picks up the signed-in profile
       window.location.replace(`/${role}`);
     } catch (err) {
@@ -63,9 +69,11 @@ const SetPassword = () => {
   return (
     <AuthLayout>
       <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold">{invited ? 'Join the Cydex team' : 'Choose a new password'}</h1>
+        <h1 className="text-2xl font-bold">{invited ? 'Join the Cydex team' : registered ? 'Welcome to Cydex' : 'Choose a new password'}</h1>
         <p className="mt-2 text-muted-foreground">
-          {invited ? 'Set a password for your admin account.' : 'Enter a new password for your account.'}
+          {invited ? 'Set a password for your admin account.'
+            : registered ? 'Your email is confirmed. Choose a password to finish setting up your account.'
+              : 'Enter a new password for your account.'}
         </p>
       </div>
 
@@ -76,7 +84,7 @@ const SetPassword = () => {
       {ready === 'no' && (
         <div className="space-y-4 text-center">
           <p className="text-muted-foreground">
-            This link has expired or was already used. {invited ? 'Ask an admin to resend your invite.' : 'Request a new one.'}
+            This link has expired or was already used. {invited ? 'Ask an admin to resend your invite.' : registered ? 'Use “Send a new link” to choose your password.' : 'Request a new one.'}
           </p>
           <div className="flex justify-center gap-2">
             {!invited && <Button asChild><Link to="/auth/reset-password">Send a new link</Link></Button>}

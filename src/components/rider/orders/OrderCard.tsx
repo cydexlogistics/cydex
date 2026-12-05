@@ -8,6 +8,7 @@ import { DeliveryData } from '@/hooks/useRiderData';
 import { OrderDetailModal } from '@/components/rider/OrderDetailModal';
 import { useRiderLocation } from '@/hooks/useRiderLocation';
 import { formatKm, pickupDistanceKm } from '@/lib/riderLocation';
+import { stillPreparing } from '@/lib/orderStatus';
 
 interface OrderCardProps {
   order: DeliveryData;
@@ -63,7 +64,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
             <div className="flex items-center text-xs text-muted-foreground">
               <Clock className="h-3 w-3 mr-1.5" />
               <span>
-                Pickup: {new Date(order.estimated_pickup_time).toLocaleTimeString([], {
+                {stillPreparing(order.order) ? 'Being prepared, ready about' : 'Pickup'}: {new Date(order.estimated_pickup_time).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit'
                 })}

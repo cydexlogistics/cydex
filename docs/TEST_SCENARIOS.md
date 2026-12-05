@@ -147,19 +147,20 @@ One order, followed through every role. Use Amaka, Mama Put Kitchen and Sola.
 |---|---|---|---|
 | OR-01 | Amaka | Place and pay for an order. | Status **Pending**. She gets "Payment confirmed" as a notification and an email. |
 | OR-02 | Mama Put | Open **Orders**. | The new order is there, with a "New order" notification and a chime. She sees items and her earnings, not the customer's delivery fee or Service Charge. |
-| OR-03 | Mama Put | **Accept**. | Status **Accepted**. Amaka sees a 4-digit **delivery code** on her order page. |
-| OR-04 | Mama Put | **Mark ready**. | Status **Ready for pickup**. Sola gets "Order nearby". |
-| OR-05 | Sola | Open **Available Orders** and the order's details. | He sees the vendor's name, address and phone, the customer's address, the items without prices, and what he'll earn. |
-| OR-06 | Sola | **Accept**. | Status **Rider assigned**. Amaka sees Sola's name, what he's doing and a **Call** button. Sola sees a 4-digit **pickup code**. |
+| OR-03 | Mama Put | **Accept**. | Status **Accepted**. Amaka sees a 4-digit **delivery code** on her order page, and "We're finding a rider". Sola gets "Order nearby" saying it's **being prepared**. |
+| OR-04 | Sola | Open **Available Orders** and the order's details. | The order is there, marked **Being prepared**. He sees the vendor's name, address and phone, the customer's address, the items without prices, and what he'll earn. |
+| OR-05 | Sola | **Accept**. | Status **Rider assigned**. Amaka sees Sola's name, what he's doing and a **Call** button. Mama Put is told a rider is coming. Sola sees a 4-digit **pickup code** and "The vendor is still preparing it". |
+| OR-06 | Mama Put | **Mark Ready for Pickup**. | The status stays **Rider assigned**; Amaka's tracking doesn't change (there's no "Ready for pickup" step any more). Sola gets "Order is ready" and his screen shows "The vendor has marked it ready". The button is gone. |
 | OR-07 | Sola | Tap **Head to vendor**. | Status **Rider heading to vendor**. Amaka is notified. |
-| OR-08 | Mama Put | Tap **Hand to rider** and enter Sola's pickup code. | Status **Out for delivery**. Amaka is told to have her code ready. |
-| OR-09 | Mama Put | Enter a wrong pickup code. | "Incorrect". Nothing changes. After 5 wrong tries the code is locked. |
-| OR-10 | Sola | Near the customer, tap **I've arrived**. | Status **Rider is around**. Amaka gets a "Your rider is around" notification and push, with a longer chime. Her order page shows a banner telling her to meet the rider and give the code. |
-| OR-11 | Sola | Tap **Complete delivery** and enter Amaka's delivery code. | Status **Delivered**. Sola's and Mama Put's wallets are credited. |
-| OR-12 | Sola | Skip **I've arrived** on another order and go straight to **Complete delivery**. | It works. "I've arrived" is optional. |
-| OR-13 | Amaka | Open the delivered order. | She can rate the rider and the vendor, once each. |
-| OR-14 | Admin | Open **Money → Earnings**. | The order's row adds up: customer paid = vendor + rider + Cydex. |
-| OR-15 | Amaka | Choose **EcoChampions** at checkout. After the vendor marks it ready, Kemi does nothing for 10 minutes. | For the first 10 minutes only Kemi sees it; Sola doesn't. After 10 minutes Sola is alerted and can accept it. Amaka is told it was offered to other delivery partners. The price doesn't change. |
+| OR-08 | Sola | At the store, tap **I'm at the vendor**. | Status **Rider at the vendor**. Mama Put gets "Rider is here" with the alarm, and a **Rider is here** badge on the order. Amaka is told. |
+| OR-09 | Mama Put | Tap **Hand to rider** and enter Sola's pickup code. | Status **Out for delivery**. Amaka is told to have her code ready. |
+| OR-10 | Mama Put | Enter a wrong pickup code. | "Incorrect". Nothing changes. After 5 wrong tries the code is locked. |
+| OR-11 | Sola | Near the customer, tap **I've arrived**. | Status **Rider is around**. Amaka gets a "Your rider is around" notification and push, with a longer chime. Her order page shows a banner telling her to meet the rider and give the code. |
+| OR-12 | Sola | Tap **Complete delivery** and enter Amaka's delivery code. | Status **Delivered**. Sola's and Mama Put's wallets are credited. |
+| OR-13 | Sola | Skip **I've arrived** on another order and go straight to **Complete delivery**. | It works. "I've arrived" is optional. |
+| OR-14 | Amaka | Open the delivered order. | She can rate the rider and the vendor, once each. |
+| OR-15 | Admin | Open **Money → Earnings**. | The order's row adds up: customer paid = vendor + rider + Cydex. |
+| OR-16 | Amaka | Choose **EcoChampions** at checkout. After the vendor accepts it, Kemi does nothing for 10 minutes. | For the first 10 minutes only Kemi sees it; Sola doesn't. After 10 minutes Sola is alerted and can accept it. Amaka is told it was offered to other delivery partners. The price doesn't change. |
 
 ---
 

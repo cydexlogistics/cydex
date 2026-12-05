@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { Eye, Loader2, MailPlus, MoreHorizontal, Pencil, RotateCw, Search, ShieldCheck, UserCheck, UserMinus, UserX } from 'lucide-react';
+import { Eye, Loader2, MailPlus, MoreHorizontal, Pencil, RotateCw, Search, ShieldCheck, UserCheck, UserMinus, UserPlus, UserX } from 'lucide-react';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -155,7 +155,7 @@ export function UserManagementReal() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input type="search" placeholder="Name, email or phone" className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Select value={role} onValueChange={(v) => { setRole(v); setPage(1); }}>
             <SelectTrigger className="flex-1 md:w-40" aria-label="Role"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -166,7 +166,10 @@ export function UserManagementReal() {
               <SelectItem value="admin">Admins</SelectItem>
             </SelectContent>
           </Select>
-          <Button onClick={() => setInviteOpen(true)}>
+          <Button asChild>
+            <Link to="/admin/users/new"><UserPlus className="mr-1.5 h-4 w-4" /> Register vendor or rider</Link>
+          </Button>
+          <Button variant="outline" onClick={() => setInviteOpen(true)}>
             <MailPlus className="mr-1.5 h-4 w-4" /> Invite admin
           </Button>
         </div>

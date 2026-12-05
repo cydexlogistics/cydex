@@ -17,7 +17,7 @@ import OrderStatusBadge from '@/components/orders/OrderStatusBadge';
 import HandoverCodeDialog from '@/components/orders/HandoverCodeDialog';
 import { VendorEarningsBreakdown } from '@/components/orders/EarningsBreakdown';
 import { orderActions } from '@/services/orderActions';
-import { vendorCanReject } from '@/lib/orderStatus';
+import { AWAITING_PICKUP_STATUSES, OrderStatus, vendorCanMarkReady, vendorCanReject } from '@/lib/orderStatus';
 
 const OrderDetailReal = () => {
   const { orderId } = useParams<{ orderId: string }>();
@@ -29,6 +29,7 @@ const OrderDetailReal = () => {
   const [showHandover, setShowHandover] = useState(false);
 
   const order = orders.find(o => o.id === orderId);
+  const awaitingPickup = !!order && AWAITING_PICKUP_STATUSES.includes(order.status as OrderStatus);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-NG', {
@@ -149,15 +150,22 @@ const OrderDetailReal = () => {
         </div>
         <div className="flex flex-col items-end gap-2 text-right">
           <OrderStatusBadge status={order.status} />
-          {order.status === 'accepted' && (
+          {order.status === 'at_vendor' && (
+            <Badge className="bg-primary text-black">The rider is here</Badge>
+          )}
+          {/* Riders are alerted when the vendor accepts; "ready" just tells the rider */}
+          {vendorCanMarkReady(order) && (
             <Button onClick={() => run(() => markReady(order.id))} disabled={actionLoading}>
               Mark Ready for Pickup
             </Button>
           )}
-          {order.status === 'ready_for_pickup' && (
-            <Badge variant="outline">Waiting for a rider to accept…</Badge>
+          {order.ready_for_pickup_at && order.delivery_type !== 'pickup' && (awaitingPickup || order.status === 'accepted') && (
+            <Badge variant="outline">Marked ready</Badge>
           )}
-          {(order.status === 'rider_assigned' || order.status === 'picking_up') && (
+          {['accepted', 'ready_for_pickup'].includes(order.status) && !order.rider_id && order.delivery_type !== 'pickup' && (
+            <Badge variant="outline">Finding a rider…</Badge>
+          )}
+          {awaitingPickup && (
             <Button onClick={() => setShowHandover(true)}>Hand to rider</Button>
           )}
           {order.status !== 'pending' && vendorCanReject(order) && (
@@ -315,8 +323,9 @@ const OrderDetailReal = () => {
                     </div>
                   )}
 
-                  {(order.status === 'rider_assigned' || order.status === 'picking_up') && (
+                  {awaitingPickup && (
                     <p className="text-sm text-muted-foreground">
+                      {order.status === 'at_vendor' ? 'The rider is at your store. ' : ''}
                       When the rider arrives, tap <span className="font-medium text-foreground">Hand to rider</span> and enter the pickup code they give you.
                     </p>
                   )}
@@ -349,25 +358,20 @@ const OrderDetailReal = () => {
                   </div>
                 )}
                 
-                {order.ready_for_pickup_at && (
-                  <div className="flex items-center gap-3">
+                {/* In the order things happened: a rider can accept before the order is ready */}
+                {[
+                  { at: order.ready_for_pickup_at, label: 'Marked Ready' },
+                  { at: order.rider_assigned_at, label: 'Rider Assigned' },
+                  { at: order.at_vendor_at, label: 'Rider at Your Store' },
+                ].filter((e) => e.at).sort((a, b) => a.at!.localeCompare(b.at!)).map((e) => (
+                  <div key={e.label} className="flex items-center gap-3">
                     <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                     <div>
-                      <p className="font-medium">Ready for Pickup</p>
-                      <p className="text-sm text-muted-foreground">{formatDate(order.ready_for_pickup_at)}</p>
+                      <p className="font-medium">{e.label}</p>
+                      <p className="text-sm text-muted-foreground">{formatDate(e.at!)}</p>
                     </div>
                   </div>
-                )}
-
-                {order.rider_assigned_at && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <div>
-                      <p className="font-medium">Rider Assigned</p>
-                      <p className="text-sm text-muted-foreground">{formatDate(order.rider_assigned_at)}</p>
-                    </div>
-                  </div>
-                )}
+                ))}
 
                 {order.picked_up_at && (
                   <div className="flex items-center gap-3">

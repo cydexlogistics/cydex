@@ -199,9 +199,11 @@ const RiderRequestDetail = () => {
                   </a>
                 )}
               </div>
-              {(order.status === 'rider_assigned' || order.status === 'picking_up') && (
+              {['rider_assigned', 'picking_up', 'at_vendor'].includes(order.status) && (
                 <>
-                  <p className="text-muted-foreground">When the rider arrives, enter the pickup code they give you.</p>
+                  <p className="text-muted-foreground">
+                    {order.status === 'at_vendor' ? 'Your rider is here. Enter the pickup code they give you.' : 'When the rider arrives, enter the pickup code they give you.'}
+                  </p>
                   <Button onClick={() => setHandover(true)} className="w-full sm:w-auto">Hand to rider</Button>
                 </>
               )}

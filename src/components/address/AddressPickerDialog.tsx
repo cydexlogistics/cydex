@@ -26,7 +26,7 @@ import {
   toComponents,
 } from '@/lib/googleMaps';
 import { addressHeadline, errorMessage } from '@/lib/address';
-import { Address, useAddresses } from '@/hooks/useAddresses';
+import { Address, AddressInput, useAddresses } from '@/hooks/useAddresses';
 
 const LABEL_PRESETS = ['Home', 'Hostel', 'Office'];
 const MAP_ID = 'address-picker';
@@ -42,6 +42,9 @@ interface AddressPickerDialogProps {
   description?: string;
   dismissLabel?: string;
   onSaved?: (address: Address) => void;
+  // Return the chosen address instead of saving it to the signed-in user's
+  // addresses (an admin entering someone else's address)
+  onPick?: (address: AddressInput) => void;
 }
 
 export const AddressPickerDialog: React.FC<AddressPickerDialogProps> = ({
@@ -53,6 +56,7 @@ export const AddressPickerDialog: React.FC<AddressPickerDialogProps> = ({
   description,
   dismissLabel = 'Cancel',
   onSaved,
+  onPick,
 }) => {
   const { addresses, addAddress, updateAddress, isSaving } = useAddresses();
   const [location, setLocation] = useState<PickedLocation | null>(null);
@@ -98,6 +102,11 @@ export const AddressPickerDialog: React.FC<AddressPickerDialogProps> = ({
       ...(makeDefault ? { is_default: true } : {}),
     };
 
+    if (onPick) {
+      onPick(input);
+      onOpenChange(false);
+      return;
+    }
     try {
       const saved = address ? await updateAddress({ id: address.id, ...input }) : await addAddress(input);
       toast.success(address ? 'Address updated' : 'Address saved');

@@ -1,8 +1,8 @@
 # Order Flow
 
-How an order moves from checkout to delivery: the statuses, who can change them, the handover codes, refunds, and the notifications each step sends. As of October 2026.
+How an order moves from checkout to delivery: the statuses, who can change them, the handover codes, refunds, and the notifications each step sends. As of December 2026.
 
-Everything here is enforced in the database. It started in migration [`20260930000000_order_flow.sql`](../supabase/migrations/20260930000000_order_flow.sql); the October 2026 update (delivery modes, the new delivery fee, opening hours, Cydex Express, batches, promotions, wallet-first payment, "Rider is around") is in the `20261013…` and `20261014…` migrations, each linked from its section below. Manual logs of WhatsApp orders (December 2026) are in [Manual orders](#manual-orders-whatsapp). The app calls one database function per step ([`src/services/orderActions.ts`](../src/services/orderActions.ts)); nobody can write `orders.status`, `payment_status` or `rider_id` directly except admins.
+Everything here is enforced in the database. It started in migration [`20260930000000_order_flow.sql`](../supabase/migrations/20260930000000_order_flow.sql); the October 2026 update (delivery modes, the new delivery fee, opening hours, Cydex Express, batches, promotions, wallet-first payment, "Rider is around") is in the `20261013…` and `20261014…` migrations, each linked from its section below. Manual logs of WhatsApp orders (December 2026) are in [Manual orders](#manual-orders-whatsapp). The December 2026 flow change (riders alerted when the vendor accepts, "Rider at the vendor", "ready" no longer a customer step) is in migration [`20261205500000_new_order_flow.sql`](../supabase/migrations/20261205500000_new_order_flow.sql). The app calls one database function per step ([`src/services/orderActions.ts`](../src/services/orderActions.ts)); nobody can write `orders.status`, `payment_status` or `rider_id` directly except admins.
 
 ## Statuses
 
@@ -11,10 +11,11 @@ The same status names are used for customers, vendors and riders. Each screen ju
 | # | Status | Label in the app | What it means | Who moves it here |
 |---|---|---|---|---|
 | 1 | `pending` | Pending | Order placed. Until it's paid, only the customer can see it. | Customer (checkout) |
-| 2 | `accepted` | Accepted | The vendor has accepted the paid order and is preparing it. **Both handover codes are created now.** | Vendor |
-| 3 | `ready_for_pickup` | Ready for pickup | Ready to collect. Riders whose vehicle covers the trip are notified (in the app and by push) if they're within their vehicle type's alert distance of the pickup: online riders from their live location, and offline riders from where they last were (or their saved address), at most once every 10 minutes, telling them to go online to accept, and it appears in Available Orders for those within its see-orders distance (both 5 km to start with). | Vendor |
-| 4 | `rider_assigned` | Rider assigned | A rider has accepted it. | Rider |
-| 5 | `picking_up` | Rider heading to vendor | The rider is on the way to the vendor. | Rider |
+| 2 | `accepted` | Accepted | The vendor has accepted the paid order and is preparing it. **Both handover codes are created now**, and **riders are alerted now**: those whose vehicle covers the trip are notified (in the app and by push) if they're within their vehicle type's alert distance of the pickup: online riders from their live location, and offline riders from where they last were (or their saved address), at most once every 10 minutes, telling them to go online to accept. It appears in Available Orders for those within its see-orders distance (both 5 km to start with), marked **Being prepared**. | Vendor |
+| – | *(ready)* | Not shown to customers | The vendor taps **Mark Ready for Pickup** once it's prepared. This is no longer a status for delivery orders: it records `ready_for_pickup_at` and tells the rider (**Order is ready**), or re-alerts nearby riders if none has accepted yet. The vendor can do it before or after a rider accepts. Handing the order over also counts as ready. | Vendor |
+| 3 | `rider_assigned` | Rider assigned | A rider has accepted it (possibly while the vendor is still preparing it). The vendor is told a rider is coming. | Rider |
+| 4 | `picking_up` | Rider heading to vendor | The rider is on the way to the vendor. | Rider |
+| 5 | `at_vendor` | Rider at the vendor | The rider tapped **I'm at the vendor**. The vendor gets an urgent notification (**Rider is here**) and the customer is told. | Rider |
 | 6 | `out_for_delivery` | Out for delivery | The vendor handed it over, confirmed with the rider's **pickup code**. | Vendor (with code) |
 | 7 | `arrived` | Rider is around | The rider tapped **I've arrived**. The customer gets a notification and a push telling them to meet the rider and share their delivery code. Optional: a rider can complete the delivery without it. | Rider |
 | 8 | `delivered` | Delivered | The rider handed it over, confirmed with the customer's **delivery code**. The vendor and rider are paid now. | Rider (with code) |
@@ -22,12 +23,20 @@ The same status names are used for customers, vendors and riders. Each screen ju
 | – | `rejected` | Rejected | Rejected by the vendor before a rider accepted. | Vendor |
 
 ```
-pending ─► accepted ─► ready_for_pickup ─► rider_assigned ─► picking_up ─► out_for_delivery ─► arrived ─► delivered
-   │           │               │                 (rider_assigned can go straight to out_for_delivery
-   │           └───────────────┴─► rejected       if the vendor enters the pickup code first;
-   │                                              out_for_delivery can go straight to delivered)
+pending ─► accepted ─► rider_assigned ─► picking_up ─► at_vendor ─► out_for_delivery ─► arrived ─► delivered
+   │           │        (any step before out_for_delivery can go straight to it if the vendor
+   │           │         enters the pickup code first; out_for_delivery can go straight to delivered;
+   │           │         the vendor marks it ready at any point from accepted on)
+   │           └─► rejected (until a rider accepts)
    └─► cancelled
 ```
+
+What the customer's tracking shows: Order placed → Payment confirmed → Vendor accepted → Rider assigned → Rider heading to vendor → Rider at the vendor → Out for delivery → Rider is around → Delivered.
+
+`ready_for_pickup` is still a status, but only for:
+- **Cydex Express** and **rider requests**: they go live (riders alerted) at `ready_for_pickup` once paid, as there's no vendor preparing anything. They then follow the same steps from `rider_assigned`, including `at_vendor` ("Rider at pickup point" for Express).
+- **Collection orders** (`delivery_type` `pickup`, no rider): accepted → `ready_for_pickup` when the vendor marks it ready, and the customer is told to come for it.
+- Customer orders that were already `ready_for_pickup` when the change went live.
 
 Old status names (`processing`, `ready`, `picked_up`, `delivering`, `completed`) were converted by the migration and are no longer allowed.
 
@@ -47,12 +56,13 @@ Vendors only see orders whose payment is `paid` or `refunded`. Unpaid orders sta
 | Action | Who | Allowed when | Function |
 |---|---|---|---|
 | Accept | Vendor | `pending` and paid, and the vendor has a **phone number** on their profile | `vendor_accept_order` |
-| Mark ready | Vendor | `accepted` | `vendor_mark_ready` |
+| Mark ready | Vendor | Delivery orders: `accepted`, `rider_assigned`, `picking_up` or `at_vendor`, once (the status doesn't change). Collection orders: `accepted` | `vendor_mark_ready` |
 | Reject (with an optional reason) | Vendor | `pending`, `accepted` or `ready_for_pickup`, and **no rider yet** | `vendor_reject_order` |
 | Cancel | Customer | `pending` only (before the vendor accepts) | `customer_cancel_order` |
-| Accept delivery | Rider | `ready_for_pickup`, no rider yet, pickup within the rider's vehicle type's see-orders distance (5 km to start with), the trip within how far the rider's vehicle goes, the rider has **no other active delivery**, and has a **phone number** on their profile | `rider_accept_order` |
+| Accept delivery | Rider | `accepted` (customer orders, while being prepared or once ready) or `ready_for_pickup` (Express, rider requests), paid, no rider yet, pickup within the rider's vehicle type's see-orders distance (5 km to start with), the trip within how far the rider's vehicle goes, the rider has **no other active delivery**, and has a **phone number** on their profile | `rider_accept_order` |
 | Head to vendor | Rider | `rider_assigned` | `rider_start_pickup` |
-| Confirm pickup (enter the rider's code) | Vendor | `rider_assigned` or `picking_up` | `vendor_confirm_pickup` |
+| I'm at the vendor | Rider | `rider_assigned` or `picking_up` (a whole batch moves together) | `rider_at_vendor` |
+| Confirm pickup (enter the rider's code) | Vendor | `rider_assigned`, `picking_up` or `at_vendor` | `vendor_confirm_pickup` |
 | I've arrived | Rider | `out_for_delivery` | `rider_mark_arrived` |
 | Confirm delivery (enter the customer's code) | Rider | `out_for_delivery` or `arrived` | `rider_confirm_delivery` |
 
@@ -63,7 +73,7 @@ Vendors only see orders whose payment is `paid` or `refunded`. Unpaid orders sta
 
 What the rider sees:
 - **Before accepting** (order details pop-up from Available Orders): the vendor's name, full store address and phone; the customer's full delivery address with any directions; the items without prices; and their earnings (delivery fee, Cydex's cut, what they'll receive).
-- **With the pickup code** (Current Deliveries, the dashboard and the order page): the vendor's name, full store address, directions and a tap-to-call phone number.
+- **With the pickup code** (Current Deliveries, the dashboard and the order page): the vendor's name, full store address, directions and a tap-to-call phone number, and whether the vendor has marked it ready or is still preparing it.
 
 Each function checks that the order belongs to the caller. If a step isn't allowed, it fails with a plain message such as "Orders can only be cancelled before the vendor accepts them", which the app shows as-is.
 
@@ -105,7 +115,7 @@ The customer picks a **Preferred delivery mode** from the active vehicle types. 
 
 - **Bicycle is the default.** A mode can only be picked while a rider using it is free nearby and it covers the trip; the others show "no rider free right now" or how far they go.
 - **Riders with that vehicle get the order first.** Only they see it in Available Orders and get the "order nearby" alert.
-- **After 10 minutes with no taker** (`app_config.preferred_mode_wait_minutes`), it's offered to every nearby rider, and the customer is told: "No … rider picked this up in time, so we've offered it to our other delivery partners too." The job `widen-preferred-orders` runs every minute. The price doesn't change.
+- **After 10 minutes with no taker** (`app_config.preferred_mode_wait_minutes`, counted from when the vendor accepted, or when an Express delivery or rider request went live), it's offered to every nearby rider, and the customer is told: "No … rider picked this up in time, so we've offered it to our other delivery partners too." The job `widen-preferred-orders` runs every minute. The price doesn't change.
 - An admin reassigning a rider isn't limited by the mode.
 
 ### Estimated delivery time
@@ -161,6 +171,7 @@ Limits and audiences were added in migration [`20261014100000_promotion_audience
   - A rider's is fixed when they accept the delivery, and taken off again if an admin relieves or replaces them.
 - **Who pays for it:** Cydex, or (for a business's items only) the business. A business-funded discount comes off the vendor's payout before commission; the vendor sees it as "Your promotion discount". Without a rider promotion, riders get their usual share of the full delivery fee whatever the customer's discount.
 - Conditions: a maximum distance, particular delivery modes, and start and end dates.
+- **Minimum order** (customer promotions only, optional; `promotions.min_order_amount`, migration [`20261112100000_promotion_min_order.sql`](../supabase/migrations/20261112100000_promotion_min_order.sql)): the items, after product discounts and before the delivery fee and Service Charge, must come to at least this much. Below it, a coupon says how much more to add ("This coupon is for orders of ₦5,000 or more. Add ₦1,200 more to use it.") and an automatic promotion is listed at checkout with the amount still needed. Cydex Express has no items, so it never gets these promotions.
 - **Batches** of rider requests aren't discounted; single requests are.
 
 ## Opening hours and preparation time
@@ -216,7 +227,8 @@ Migration [`20261001100000_storefront_and_ratings.sql`](../supabase/migrations/2
 
 - **Home** shows three sections for the customer's delivery address (within delivery range, see [How far each mode goes](#how-far-each-mode-goes)): **Vendors nearby** (closest 4), **Popular vendors** (most paid orders in the last 30 days, top 4), and **Other vendors** (everyone else). It also has a **See all vendors** button to the full list.
 - **Vendor cards and the vendor's page** show the store banner and square logo, store name, Verified or Unverified, rating, distance, and the store address (as text; coordinates are never sent).
-- **Logo and banner:** the logo is required at onboarding; the banner is optional (a plain grey background without one). Products without an image show the vendor's business category icon in light grey on a grey background. Vendors upload both in Settings → Account, into the public `store-images` storage bucket in their own folder. The logo is also their profile photo.
+- **Logo and banner:** the logo is required at onboarding; the banner is optional (a plain grey background without one). Products without an image show the vendor's business category icon in light grey on a grey background. Vendors upload both in Settings → Account, into the public `store-images` storage bucket in their own folder. The logo is also their profile photo. Product photos and rider profile photos go there too: every photo is shrunk in the browser (longest side 1200 px for products, 1600 px for banners, 512 px for logos and profile photos, as WebP where possible) and only its URL is saved on the row ([`src/lib/uploads.ts`](../src/lib/uploads.ts)). Photos saved earlier as base64 text are moved into the bucket by the one-off script [`scripts/move-base64-images-to-storage.mjs`](../scripts/move-base64-images-to-storage.mjs).
+- **Vendor pages load only that vendor's products**, cached per vendor, and the vendor's rating is fetched once per page and shared by every product card.
 - **One vendor per order:** adding an item from a different vendor than the one in the cart opens a dialog with **Keep current cart** or **Start new cart**. Browsing other vendors doesn't empty the cart, and checkout always uses the cart's vendor.
 
 ## Request a rider
@@ -257,7 +269,7 @@ Migration [`20261013200000_express_and_requests.sql`](../supabase/migrations/202
 
 1. **The customer chooses** the pickup point and the drop-off (saved addresses or the map, as far apart as the delivery mode goes), the recipient's name, phone and **email**, what they're sending, the preferred delivery mode and an optional coupon.
 2. **Price:** the delivery fee plus a **15% Service Charge on it**. Wallet first, then card. Refused before payment if no rider is free near the pickup.
-3. **Once paid it's live** (`ready_for_pickup`): there's no vendor step. It shows in the customer's Orders as "Cydex Express", with tracking.
+3. **Once paid it's live** (`ready_for_pickup`): there's no vendor step. When the rider gets there and taps **I'm at the pickup point** (`at_vendor`), the sender gets an urgent **Your rider is here**. It shows in the customer's Orders as "Cydex Express", with tracking.
 4. **Pickup:** the rider shows their pickup code and the **sender enters it** on the order page (`sender_confirm_pickup`).
 5. **Delivery:** the recipient is emailed the delivery code; the sender sees it too. The rider enters it at the drop-off.
 6. **Cancelling:** until a rider accepts. Everything paid goes back to the wallet.
@@ -291,7 +303,7 @@ Two 4-digit codes are created when the vendor accepts an order (table `order_han
 
 | Code | Shown to (gives it) | Entered by (receives it) | Moves the order to |
 |---|---|---|---|
-| **Pickup code** | Rider, on their order screens once they accept the delivery | Vendor, after tapping **Hand to rider** | `out_for_delivery` |
+| **Pickup code** | Rider, on their order screens once they accept the delivery | Vendor, after tapping **Hand to rider** (`rider_assigned`, `picking_up` or `at_vendor`). Handing over also marks the order ready if the vendor hadn't. | `out_for_delivery` |
 | **Delivery code** | Customer, on the order detail page once the vendor accepts | Rider, after tapping **Complete delivery** | `delivered` |
 
 - **Only the giver can see each code.** The database only returns the pickup code to the order's rider and the delivery code to the order's customer. The vendor never sees either, and the rider never sees the delivery code.
@@ -397,10 +409,13 @@ Created by the database (`notify_order_events` trigger, `welcome_new_user` trigg
 |---|---|---|---|
 | Account created | Welcome + **email** | Welcome + **email** | Welcome + **email** |
 | Payment confirmed | Payment confirmed + **email** | New order | |
-| `accepted` | Order accepted | | |
-| `ready_for_pickup` | Order ready | | Order nearby (riders within their vehicle type's alert distance of the pickup, whose vehicle covers the trip; offline riders too, at most once every 10 minutes, see [Statuses](#statuses)) |
-| `rider_assigned` | Rider assigned | | |
+| `accepted` | Order accepted (the vendor is preparing it, we're finding a rider) | | **Order nearby**: "being prepared" (riders within their vehicle type's alert distance of the pickup, whose vehicle covers the trip; offline riders too, at most once every 10 minutes, see [Statuses](#statuses)) |
+| Vendor marks it ready | *(nothing)* | | **Order is ready** to the rider who accepted; with no rider yet, Order nearby again |
+| `ready_for_pickup` (Express, rider requests) | Finding you a rider (Express) | Finding you a rider (rider requests) | Order nearby |
+| `ready_for_pickup` (collection orders) | Order ready to collect | | |
+| `rider_assigned` | Rider assigned | Rider assigned (customer orders; asks them to mark it ready if they haven't) / Rider on the way (rider requests) | |
 | `picking_up` | Rider heading to vendor | | |
+| `at_vendor` | Rider at the vendor; Express: **Your rider is here** (urgent) | **Rider is here** (urgent: longer chime, stays on screen) | |
 | `out_for_delivery` | Order on its way | Order picked up | |
 | `arrived` | **Your rider is around** (urgent: longer chime, stays on screen) | Rider is around (rider requests only) | |
 | Preferred mode not taken in 10 minutes | Finding another rider | Same (rider requests) | Order nearby, to every nearby rider |
@@ -435,10 +450,10 @@ Deploying the migrations and functions, setting the Squad secrets and webhook, a
 
 Admin → Orders → open an order. Migration [`20261007200000_admin_order_tools.sql`](../supabase/migrations/20261007200000_admin_order_tools.sql). For cancelling and refunding, unlocking codes and everything else on the admin order page, see [ADMIN.md → Order details](ADMIN.md#order-details).
 
-- **Relieve rider:** for orders that are `rider_assigned` or `picking_up`, before the rider collects them.
-  - The order goes back to `ready_for_pickup` and shows **first** in nearby riders' Available Orders (`orders.dispatch_priority`). Nearby riders are alerted again.
+- **Relieve rider:** for orders that are `rider_assigned`, `picking_up` or `at_vendor`, before the rider collects them.
+  - A customer order goes back to `accepted` (Express and rider requests to `ready_for_pickup`) and shows **first** in nearby riders' Available Orders (`orders.dispatch_priority`). Nearby riders are alerted again; the customer isn't told the vendor accepted a second time.
   - The relieved rider is told the admin's reason.
-- **Reassign rider** (or **Assign a rider**): for orders that are `ready_for_pickup`, `rider_assigned` or `picking_up`.
+- **Reassign rider** (or **Assign a rider**): for paid delivery orders that are `accepted`, `ready_for_pickup`, `rider_assigned`, `picking_up` or `at_vendor`.
   - The admin picks from verified riders, listed online first and then nearest to the pickup. Riders already on a delivery can't be picked.
   - The order is the new rider's straight away. The old rider (if any), the new rider and the customer are notified.
 - **Both:** need a reason, and **replace the pickup code**, so a previous rider's code stops working.

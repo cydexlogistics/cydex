@@ -23,6 +23,8 @@ Documents go to the private `verification-docs` storage bucket. Only the user an
 
 Riders see their vehicle details and documents in **Profile**, and can update them there. Changing them sends the account back for review, with a warning first.
 
+**Registered by an admin:** an admin can register a vendor or rider with all of the above from **Admin → Users → Register vendor or rider**. They skip onboarding and review: riders and licensed vendors start verified, vendors without a licence start unverified. See [ADMIN.md → Users](ADMIN.md#users).
+
 ## Statuses
 
 | Status | Vendor | Rider |

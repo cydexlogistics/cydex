@@ -20,12 +20,14 @@ interface DeliveryAgentCardProps {
 const RIDER_STATUS: Record<string, string> = {
   rider_assigned: 'Accepted your order and will head to the vendor shortly',
   picking_up: 'On the way to the vendor to collect your order',
+  at_vendor: 'At the vendor, collecting your order',
   out_for_delivery: 'On the way to you with your order',
   arrived: 'Is around with your order. Give them your delivery code.',
 };
 const EXPRESS_RIDER_STATUS: Record<string, string> = {
   rider_assigned: 'Accepted your delivery and will head to the pickup point shortly',
   picking_up: 'On the way to collect your item',
+  at_vendor: 'Is here to collect your item. Ask for their pickup code.',
   out_for_delivery: 'On the way to the drop-off with your item',
   arrived: 'Is at the drop-off, waiting for the delivery code',
 };

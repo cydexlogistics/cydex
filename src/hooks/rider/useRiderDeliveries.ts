@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { orderActions } from '@/services/orderActions';
 import { errorMessage } from '@/lib/address';
+import { OPEN_TO_RIDERS_STATUSES } from '@/lib/orderStatus';
 
 export interface DeliveryData {
   id: string;
@@ -46,6 +47,8 @@ export interface DeliveryData {
     order_number?: string;
     status?: string;
     payment_status?: string;
+    /** Set when the vendor marks it ready; customer orders can be accepted before that */
+    ready_for_pickup_at?: string | null;
     /** Above 0 when an admin put the order back in the pool: shown first */
     dispatch_priority?: number;
     delivery_address?: any;
@@ -146,6 +149,7 @@ export const useRiderDeliveries = () => {
               subtotal,
               status,
               payment_status,
+              ready_for_pickup_at,
               dispatch_priority,
               delivery_address,
               special_instructions,
@@ -165,8 +169,9 @@ export const useRiderDeliveries = () => {
           .eq('status', 'available')
           .is('rider_id', null)
           .eq('orders.payment_status', 'paid')
-          // Riders only see orders once the vendor marks them ready
-          .eq('orders.status', 'ready_for_pickup')
+          // Open to riders from the moment the vendor accepts (customer orders)
+          // or the delivery goes live (Express, rider requests)
+          .in('orders.status', OPEN_TO_RIDERS_STATUSES)
           .order('created_at', { ascending: true })
           .limit(50); // Pagination limit for performance
 
@@ -234,6 +239,7 @@ export const useRiderDeliveries = () => {
               order_number,
               status,
               payment_status,
+              ready_for_pickup_at,
               delivery_address,
               order_type,
               batch_id,

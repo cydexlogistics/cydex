@@ -11,6 +11,8 @@ export const URGENT_NOTIFICATION_TYPES = new Set([
   'payout_request', // admin
   'verification_request', // admin
   'rider_arrived', // customer: the rider is at the door
+  'rider_at_vendor', // vendor: the rider is at the store to collect
+  'rider_at_pickup', // Cydex Express sender: the rider is here to collect
   'support_message', // everyone: a support chat message
 ]);
 

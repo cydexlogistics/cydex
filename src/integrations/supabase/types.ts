@@ -1292,6 +1292,7 @@ export type Database = {
       orders: {
         Row: {
           arrived_at: string | null
+          at_vendor_at: string | null
           preferred_vehicle_type: string | null
           vehicle_rate_per_km: number | null
           mode_widened_at: string | null
@@ -1365,6 +1366,7 @@ export type Database = {
         }
         Insert: {
           arrived_at?: string | null
+          at_vendor_at?: string | null
           preferred_vehicle_type?: string | null
           vehicle_rate_per_km?: number | null
           mode_widened_at?: string | null
@@ -1438,6 +1440,7 @@ export type Database = {
         }
         Update: {
           arrived_at?: string | null
+          at_vendor_at?: string | null
           preferred_vehicle_type?: string | null
           vehicle_rate_per_km?: number | null
           mode_widened_at?: string | null
@@ -3241,6 +3244,10 @@ export type Database = {
         Returns: Database["public"]["Tables"]["orders"]["Row"]
       }
       rider_mark_arrived: {
+        Args: { p_order_id: string }
+        Returns: undefined
+      }
+      rider_at_vendor: {
         Args: { p_order_id: string }
         Returns: undefined
       }

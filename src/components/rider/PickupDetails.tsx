@@ -16,6 +16,8 @@ export interface PickupInfo {
   phone: string;
   address: string;
   directions: string;
+  /** The vendor has marked it ready (Express and rider requests always are) */
+  ready: boolean;
 }
 
 // Where the rider collects from, plus what kind of delivery it is
@@ -26,7 +28,7 @@ export const usePickupInfo = (orderId: string) =>
       const [{ data: delivery }, { data: order }] = await Promise.all([
         supabase.from('deliveries').select('pickup_location').eq('order_id', orderId).maybeSingle(),
         supabase.from('orders')
-          .select('order_type, batch_id, batch_seq, pickup_address, vendor:profiles!orders_vendor_id_fkey(name, phone)')
+          .select('order_type, batch_id, batch_seq, pickup_address, ready_for_pickup_at, vendor:profiles!orders_vendor_id_fkey(name, phone)')
           .eq('id', orderId).maybeSingle(),
       ]);
       const pickup = (delivery?.pickup_location ?? order?.pickup_address ?? {}) as Record<string, string | undefined>;
@@ -47,8 +49,11 @@ export const usePickupInfo = (orderId: string) =>
         phone: isValidPhone(phone) ? phone.trim() : '',
         address: pickup.formatted_address || pickup.address || pickup.street || '',
         directions: pickup.additional_info || '',
+        ready: order?.order_type !== 'customer' || !!order?.ready_for_pickup_at,
       };
     },
+    // Riders can accept while the vendor is still preparing: look again until it's ready
+    refetchInterval: (query) => (query.state.data && !query.state.data.ready ? 20000 : false),
   });
 
 // Where the rider collects the order: who from, the full address (never
@@ -73,6 +78,11 @@ const PickupDetails = ({ orderId, className }: { orderId: string; className?: st
       </div>
       {data.directions && (
         <p className="break-words pl-6 text-xs text-muted-foreground">Directions: {data.directions}</p>
+      )}
+      {!data.express && (
+        <p className={cn('pl-6 text-xs font-medium', data.ready ? 'text-green-600' : 'text-amber-600')}>
+          {data.ready ? 'The vendor has marked it ready' : 'The vendor is still preparing it'}
+        </p>
       )}
       <div className="flex items-center gap-2">
         <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />

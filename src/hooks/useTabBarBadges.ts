@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/SupabaseAuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { OPEN_TO_RIDERS_STATUSES } from '@/lib/orderStatus';
 
 const REFRESH_MS = 30_000;
 
@@ -28,7 +29,8 @@ export const useVendorNewOrderCount = (enabled: boolean) => {
 };
 
 // Orders a rider can take right now, counted like the Available Orders page:
-// paid, ready for pickup, no rider yet, and a batch counts once
+// paid, accepted by the vendor (or a live Express / rider request), no rider
+// yet, and a batch counts once
 export const useRiderAvailableCount = (enabled: boolean) => {
   const { user } = useAuth();
   const { data = 0 } = useQuery({
@@ -42,7 +44,7 @@ export const useRiderAvailableCount = (enabled: boolean) => {
         .eq('status', 'available')
         .is('rider_id', null)
         .eq('orders.payment_status', 'paid')
-        .eq('orders.status', 'ready_for_pickup')
+        .in('orders.status', OPEN_TO_RIDERS_STATUSES)
         .limit(50);
       if (error) throw error;
       return new Set((data ?? []).map((d) => (d.orders as { batch_id: string | null } | null)?.batch_id ?? d.id)).size;

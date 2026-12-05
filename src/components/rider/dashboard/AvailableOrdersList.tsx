@@ -9,6 +9,7 @@ import { DeliveryData } from '@/hooks/useRiderData';
 import { formatNaira } from '@/lib/pricing';
 import { useRiderLocation } from '@/hooks/useRiderLocation';
 import { formatKm, pickupDistanceKm } from '@/lib/riderLocation';
+import { stillPreparing } from '@/lib/orderStatus';
 
 interface AvailableOrdersListProps {
   availableDeliveries: DeliveryData[];
@@ -58,7 +59,7 @@ export const AvailableOrdersList: React.FC<AvailableOrdersListProps> = ({
                         </Badge>
                         <div className="flex items-center text-xs sm:text-sm text-gray-600">
                           <Clock className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
-                          <span>Pickup: {new Date(order.estimated_pickup_time).toLocaleTimeString()}</span>
+                          <span>{stillPreparing(order.order) ? 'Being prepared, ready about' : 'Pickup'}: {new Date(order.estimated_pickup_time).toLocaleTimeString()}</span>
                         </div>
                       </div>
                       <div className="mt-1 text-xs sm:text-sm text-gray-600">

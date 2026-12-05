@@ -227,9 +227,9 @@ Use three test accounts on phones (customer, vendor and rider) and an admin acco
   - The order becomes paid and the vendor gets "New order".
   - The customer gets "Payment confirmed" and an email.
 - [ ] **Close the tab straight after paying** on a second order. It should still become paid, which shows the webhook works.
-- [ ] **Vendor steps.** The vendor accepts, then marks the order ready. The rider (online, within 5 km of the store, on a vehicle that covers the trip) gets "Order nearby" and can accept it.
+- [ ] **Vendor steps.** The vendor accepts. The rider (online, within 5 km of the store, on a vehicle that covers the trip) gets "Order nearby" straight away and can accept it while it's prepared. The vendor marks it ready and the rider gets "Order is ready".
 - [ ] **Handover.**
-  - The rider taps **Head to vendor** and shows the pickup code, and the vendor enters it.
+  - The rider taps **Head to vendor**, then **I'm at the vendor** (the vendor gets "Rider is here"), and shows the pickup code, and the vendor enters it.
   - The rider enters the customer's delivery code, and the order becomes **Delivered**.
 - [ ] **Payouts.**
   - The vendor's and rider's wallets are credited.

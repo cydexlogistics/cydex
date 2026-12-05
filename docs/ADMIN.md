@@ -11,6 +11,7 @@ Before an action runs, the admin is asked **"Are you sure…?"**. Actions that a
 | Page | What it's for |
 |---|---|
 | **Overview** | A To do list, money for a chosen period, a chart, live numbers and stuck orders. See below. |
+| **Metrics** | App opens, peak hours, active vs onboarded users, retention, order fulfilment and speed, for a chosen period compared with the one before. See below. |
 | **Orders** | Every customer order, rider request, Cydex Express and **manual log** (a WhatsApp order an admin added). Search by order number, customer, vendor, rider or recipient, and filter by status and type. Open an order for its full details and the support actions. **Add order manually** logs a WhatsApp order: see [Manual orders](#manual-orders-whatsapp). |
 | **Money** | Six tabs: Earnings (the per-order breakdown), Withdrawals (approve or reject), Wallets, Held funds, Customer payments and Rewards (every reward given out). |
 | **Users** | Everyone, with their role, status and verification. Open a person's full details, edit a name or phone, suspend or reinstate customers, and invite or remove admins. |
@@ -42,18 +43,36 @@ Lists show 10 rows per page, here and across the app (`PAGE_SIZE` in [`src/lib/p
   - **From riders:** the part of the delivery fee riders don't get (15% today).
   - **From withdrawal fees:** the 1.5% fee on withdrawals that were actually paid out (failed or rejected ones are refunded in full). It covers Squad's per-transfer charge (₦8–₦40), so the real profit is a little lower. Riders and vendors see the fee and what they'll receive before they confirm a withdrawal.
 - **Chart:** transactions and revenue, or paid-order counts. It shows one bar per day for periods up to about 3 months, and one per month beyond that.
-- **Right now** (not tied to the period): orders today, active deliveries, orders waiting for a rider, riders online, verifications to review, withdrawals to approve, money held for active orders and failed emails.
-- **Orders needing attention:** paid orders stuck longer than usual (`admin_orders_needing_attention()`):
+- **Right now** (not tied to the period): orders today, active deliveries, orders waiting for a rider (paid delivery orders no rider has taken, counted from the moment the vendor accepts; it opens **Orders** filtered to **Waiting for a rider**), riders online, verifications to review, withdrawals to approve, money held for active orders and failed emails.
+- **Orders needing attention:** paid orders stuck longer than usual (`admin_orders_needing_attention()`, migrations [`20261205400000_attention_under_20_minutes.sql`](../supabase/migrations/20261205400000_attention_under_20_minutes.sql) and [`20261205500000_new_order_flow.sql`](../supabase/migrations/20261205500000_new_order_flow.sql)). The clock starts when the order reached its current step, and the order leaves the list once it moves on. An order can show for more than one reason (for example no rider yet and not marked ready).
 
   | Status | Flagged after |
   |---|---|
   | Paid, vendor hasn't accepted | 15 min |
-  | Accepted, not marked ready | 45 min |
-  | Ready, no rider | 20 min |
-  | Rider assigned, hasn't set off | 30 min |
-  | Rider heading to vendor, not collected | 45 min |
-  | Out for delivery | 60 min |
+  | No rider yet (from when the vendor accepted, or the Express delivery or rider request went live) | 15 min |
+  | Not marked ready by the vendor (from when they accepted, whether or not a rider has it) | 15 min |
+  | Rider assigned, hasn't set off | 15 min |
+  | Rider heading to vendor, hasn't got there | 15 min |
+  | Rider waiting at the vendor | 15 min |
+  | Out for delivery | 30 min |
+  | Rider is around, not delivered | 15 min |
   | Any open order with a locked handover code | right away |
+
+## Metrics
+
+**Admin → Metrics** (`/admin/metrics`). Migration [`20261113000000_app_sessions_and_metrics.sql`](../supabase/migrations/20261113000000_app_sessions_and_metrics.sql). Every figure is worked out by `admin_metrics()`; the date windows (Nigerian time) and the period each is compared with come from [`src/lib/metricsPeriod.ts`](../src/lib/metricsPeriod.ts).
+
+- **App opens** are recorded in `app_sessions`. Each signed-in customer, rider or vendor calls `track_app_open()` when the app starts, comes back to the foreground, and every few minutes while open ([`AppOpenTracker.tsx`](../src/components/AppOpenTracker.tsx)); a gap of 30 minutes or more starts a new open. Admins aren't tracked, and there's no data from before this went live (the page says when tracking started).
+- **Period filter:** the same choices as the Overview. Each card has a badge comparing it with the previous period of the same length (none for All time). Which way is "good" for each badge is set in [`metricConfig.ts`](../src/components/admin/metrics/metricConfig.ts).
+
+| Section | What it shows |
+|---|---|
+| **App opens** | Opens by customers, riders and vendors, and total customers |
+| **Peak open times** | Opens by hour of the day for each role; the badge compares the busiest hour with the same hour last period |
+| **Active vs onboarded** | Active in the period out of those onboarded by its end. Vendors: accepted at least 1 order (onboarded: verified or approved to trade). Riders: accepted or delivered at least 1 order (onboarded: verified). Customers: at least 1 paid order (onboarded: registered). |
+| **Retention** | **Dormant:** onboarded over 14 days ago with no app open in the last 14 days of the period. **Churn:** active last period but not this one, out of those active last period. |
+| **Order fulfilment** | Delivered out of: orders paid (customer side), customer orders accepted (vendor side), orders a rider accepted (rider side), with a table per vendor and per rider |
+| **Speed** | Average delivery time (rider accepted → delivered) and preparation time (vendor accepted → ready) |
 
 ## Money
 
@@ -311,6 +330,11 @@ Logging and removing are both in the activity log.
 - **Suspend a customer** (with a reason): `admin_set_customer_suspended`. They see an **Account suspended** screen with the reason, get a notification and an email, and the database refuses new orders from them. **Reinstate** lifts it.
 - **Vendors and riders** are suspended through Verifications, so their store or deliveries stop too.
 - **Edit name and phone** for anyone.
+- **Register vendor or rider** (**/admin/users/new**, migration [`20261205300000_admin_register.sql`](../supabase/migrations/20261205300000_admin_register.sql)): their sign-up details (name or store name, email, phone, address) and everything onboarding asks for, in one form. Vendors: business category, logo (banner optional), opening hours and preparation time, registered business and licence. Riders: vehicle type with its colour, photo and registration where that type needs them, and a government ID.
+  - Files upload into the admin's own folder first. The `admin-register` Edge Function checks everything (`admin_register_check`), creates the account as a normal sign-up, so Supabase sends its usual **"confirm your email"** email, moves the files into their folder and saves the onboarding (`admin_register_complete`). If any step fails, the account is deleted and the files go back, so the form can be fixed and sent again.
+  - The email's link opens **/auth/set-password**: they choose a password and land on their dashboard. No onboarding, nothing in Verifications.
+  - **Riders**, and **vendors with a licence**, are verified straight away. **Vendors without a licence** are live as unverified (no badge), like a vendor who signs up without one; they can apply later from Settings → Get verified.
+  - It's in the activity log. If the link expires, they use **Forgot password** on the login page.
 - **Invite an admin:** enter their name and email (one that doesn't already have a Cydex account).
   - The `admin-team` Edge Function sends Supabase's invite email and makes the new account an admin.
   - The link opens **/auth/set-password**, where they choose a password and land in the admin dashboard. After that they log in normally.

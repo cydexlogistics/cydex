@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BellRing, Loader2 } from 'lucide-react';
+import { BellRing, Loader2, MapPinCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import HandoverCodeCard from '@/components/orders/HandoverCodeCard';
@@ -20,8 +20,9 @@ interface RiderDeliveryActionsProps {
 
 // What the rider does next on an order they've accepted:
 //   rider_assigned   -> "Head to vendor"
-//   rider_assigned / picking_up -> show the pickup code; the vendor (or the
-//                       sender of a Cydex Express delivery) enters it
+//   picking_up       -> "I'm at the vendor" (tells the vendor, or the sender)
+//   rider_assigned / picking_up / at_vendor -> show the pickup code; the vendor
+//                       (or the sender of a Cydex Express delivery) enters it
 //   out_for_delivery -> "I've arrived" (tells the customer), "Complete delivery"
 //   arrived          -> "Complete delivery" with the customer's code
 const RiderDeliveryActions = ({ orderId, status, onChanged, compact, showPickupDetails = true }: RiderDeliveryActionsProps) => {
@@ -58,7 +59,7 @@ const RiderDeliveryActions = ({ orderId, status, onChanged, compact, showPickupD
         </p>
       )}
 
-      {(status === 'rider_assigned' || status === 'picking_up') && (
+      {['rider_assigned', 'picking_up', 'at_vendor'].includes(status) && (
         <>
           {showPickupDetails && <PickupDetails orderId={orderId} />}
           <HandoverCodeCard
@@ -82,10 +83,23 @@ const RiderDeliveryActions = ({ orderId, status, onChanged, compact, showPickupD
       )}
 
       {status === 'picking_up' && (
+        <Button
+          size={size}
+          onClick={() => act(() => orderActions.atVendor(orderId), express ? 'The sender knows you’re here' : 'The vendor knows you’re here')}
+          disabled={busy}
+          className="w-full sm:w-auto"
+        >
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MapPinCheck className="mr-2 h-4 w-4" />}
+          {express ? 'I’m at the pickup point' : 'I’m at the vendor'}
+        </Button>
+      )}
+
+      {(status === 'picking_up' || status === 'at_vendor') && (
         <p className="text-sm text-muted-foreground">
           {express
             ? 'At the pickup point, check the item, then give the sender your pickup code. The delivery moves to “Out for delivery” once they enter it.'
-            : 'At the vendor, check the items, then give them your pickup code. The order moves to “Out for delivery” once they enter it.'}
+            : `At the vendor, check the items, then give them your pickup code. The order moves to “Out for delivery” once they enter it.${
+              pickup && !pickup.ready ? ' The vendor is still preparing it.' : ''}`}
         </p>
       )}
 

@@ -136,9 +136,11 @@ const OrderDetail = () => {
     { at: isManual ? null : hold?.created_at, label: isRequest ? 'Paid by vendor' : 'Paid' },
     { at: loggedBy?.created_at, label: `Logged manually${loggedBy?.admin ? ` by ${loggedBy.admin}` : ''}` },
     { at: hasRecipient ? null : o.vendor_accepted_at, label: 'Vendor accepted' },
-    { at: o.ready_for_pickup_at, label: 'Ready for pickup' },
+    // Customer orders: the vendor marks it ready for the rider (customers don't see this step)
+    { at: hasRecipient ? null : o.ready_for_pickup_at, label: 'Marked ready by vendor' },
     { at: o.rider_assigned_at, label: `Rider assigned${rider?.name ? ` (${rider.name})` : ''}` },
-    { at: o.pickup_started_at, label: 'Rider heading to vendor' },
+    { at: o.pickup_started_at, label: isExpress ? 'Rider heading to pickup' : 'Rider heading to vendor' },
+    { at: o.at_vendor_at, label: isExpress ? 'Rider at pickup point' : 'Rider at the vendor' },
     { at: o.picked_up_at, label: 'Picked up' },
     { at: o.delivered_at, label: 'Delivered' },
     {
@@ -159,8 +161,10 @@ const OrderDetail = () => {
     else { toast.success('Code unlocked. They can try again.'); refresh(); }
   };
 
-  const canRelieve = ['rider_assigned', 'picking_up'].includes(o.status);
-  const canReassign = ['ready_for_pickup', 'rider_assigned', 'picking_up'].includes(o.status);
+  // Before the rider collects it. Customer orders can get a rider as soon as the vendor accepts.
+  const canRelieve = ['rider_assigned', 'picking_up', 'at_vendor'].includes(o.status);
+  const canReassign = o.payment_status === 'paid' && o.delivery_type !== 'pickup'
+    && ['accepted', 'ready_for_pickup', 'rider_assigned', 'picking_up', 'at_vendor'].includes(o.status);
 
   return (
     <AdminPage

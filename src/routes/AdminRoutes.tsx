@@ -4,6 +4,7 @@ import AdminDashboard from '../pages/admin/AdminDashboard';
 import AdminMetrics from '../pages/admin/Metrics';
 import AdminUsers from '../pages/admin/Users';
 import AdminUserDetail from '../pages/admin/UserDetail';
+import AdminRegisterUser from '../pages/admin/RegisterUser';
 import AdminOrders from '../pages/admin/Orders';
 import AdminOrderDetail from '../pages/admin/OrderDetail';
 import AdminPayments from '../pages/admin/Payments';
@@ -32,6 +33,7 @@ const PAGES: [string, JSX.Element][] = [
   ['/orders/:id', <AdminOrderDetail />],
   ['/payments', <AdminPayments />],
   ['/users', <AdminUsers />],
+  ['/users/new', <AdminRegisterUser />],
   ['/users/:id', <AdminUserDetail />],
   ['/verifications', <AdminVerifications />],
   ['/reviews', <AdminReviews />],

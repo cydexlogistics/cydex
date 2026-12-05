@@ -84,6 +84,8 @@ const AdminOrdersList = () => {
             <SelectTrigger className="md:w-52" aria-label="Status"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
+              {/* Paid delivery orders no rider has taken yet (from the moment the vendor accepts) */}
+              <SelectItem value="awaiting_rider">Waiting for a rider</SelectItem>
               {ORDER_STATUSES.map((s) => <SelectItem key={s} value={s}>{orderStatusLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>

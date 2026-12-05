@@ -42,8 +42,8 @@ The installed app's icon shows the number of unread notifications. It's set whil
 ## Sound
 
 - **App open:** a short chime plays with the pop-up ([`src/lib/notificationSound.ts`](../src/lib/notificationSound.ts)). Urgent notifications get a longer chime:
-  - **Customers:** your rider is around
-  - **Vendors:** new order
+  - **Customers:** your rider is around; for Cydex Express, your rider is here at the pickup point
+  - **Vendors:** new order, rider is here (at the store to collect)
   - **Riders:** order nearby, incoming order (someone is about to order and no rider is online), order assigned by an admin
   - **Admins:** withdrawal to approve, verification to review
 

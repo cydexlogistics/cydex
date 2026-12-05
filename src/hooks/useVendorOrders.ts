@@ -74,6 +74,8 @@ export interface VendorOrder {
   rider_assigned_at?: string;
   picked_up_at?: string;
   ready_for_pickup_at?: string;
+  pickup_started_at?: string;
+  at_vendor_at?: string;
   time_slot?: string;
   special_instructions?: string;
   service_charge?: number;

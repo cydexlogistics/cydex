@@ -151,7 +151,7 @@ const OrderDetailsContent = ({
           )}
 
           {/* Cydex Express: hand the item to the rider by entering their pickup code */}
-          {express && ['rider_assigned', 'picking_up'].includes(order.status) && (
+          {express && ['rider_assigned', 'picking_up', 'at_vendor'].includes(order.status) && (
             <div className="flex flex-col gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm">
                 <p className="font-medium">Handing over your item</p>
