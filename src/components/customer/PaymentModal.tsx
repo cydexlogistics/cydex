@@ -55,11 +55,21 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  // Set once they tap Pay, until the browser leaves for Squad, so a second tap does nothing
+  const [redirecting, setRedirecting] = useState(false);
   const { user } = useAuth();
+
+  // Coming back with the Back button can restore this page as it was left: unlock the button
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) setRedirecting(false); };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   // Initialize payment when modal opens
   useEffect(() => {
     if (!isOpen) return;
+    setRedirecting(false);
 
     // The squad-checkout Edge Function starts the payment server-side, for the
     // total stored on the order (the Squad secret key never reaches the browser)
@@ -84,6 +94,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   }, [isOpen, orderNumber, onError, onClose]);
 
   const handlePayment = () => {
+    if (redirecting) return;
     if (!checkoutUrl) {
       toast.error('Payment not ready. Please try again.');
       return;
@@ -91,6 +102,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
     // Redirect to Squad checkout page
     // Squad will redirect back to callback_url after payment
+    setRedirecting(true);
     window.location.href = checkoutUrl;
   };
 
@@ -173,12 +185,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <Button 
             className="w-full bg-primary hover:bg-primary/80 text-black font-semibold py-3"
             onClick={handlePayment}
-            disabled={isLoading || !checkoutUrl}
+            disabled={isLoading || redirecting || !checkoutUrl}
           >
-            {isLoading ? (
+            {isLoading || redirecting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Initializing Payment...
+                {redirecting ? 'Taking you to Squad...' : 'Initializing Payment...'}
               </>
             ) : (
               `Pay with Squad - ₦${amount.toLocaleString()}`
