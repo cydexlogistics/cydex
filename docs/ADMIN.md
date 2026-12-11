@@ -35,7 +35,8 @@ Lists show 10 rows per page, here and across the app (`PAGE_SIZE` in [`src/lib/p
 ## Overview
 
 - **To do:** shows lines like "You have 3 verifications to review" or "You have 2 withdrawal requests waiting for approval", plus stuck orders, orders waiting for a rider, riders behind on hire-purchase repayments and failed emails. Each line links to the right page.
-- **Period filter:** All time, This month, Last month, Last 3 months, Last 6 months or Custom dates. It drives the money figures and the chart.
+- **Period filter:** Today, Last 7 or 14 days, This month, Last month, Last 3 or 6 months, All time or Custom dates. It starts on **This month**, as do the date filters on Money → Earnings, Money → Rewards and Metrics. It drives the money figures, the order and activity boxes and the chart.
+- **Total orders:** paid orders in the period (the same orders as Total transactions), with how many were delivered underneath. It opens **Orders**. It sits before Active customers, vendors and riders.
 - **Total transactions:** everything paid through Cydex in the period (customer orders, vendors' rider requests, Cydex Express and manual logs of WhatsApp orders, each manual log on the date the order happened), including payments refunded later. The refunded amount is shown underneath, and under the revenue a line says how many were rider requests and manual logs.
 - **Total revenue (Cydex):** Cydex's cut of orders **delivered** in the period, split by where it came from:
   - **From customers:** the Service Charge.

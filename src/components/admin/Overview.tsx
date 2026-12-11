@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
   AlertTriangle, ArrowRightLeft, Banknote, Bell, Bike, CheckCircle2, ChevronRight, Clock, Landmark, Mail, Package,
-  HandCoins, Inbox, ShieldCheck, Store, Truck, UserCheck, Wallet,
+  HandCoins, Inbox, ShieldCheck, ShoppingBag, Store, Truck, UserCheck, Wallet,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
@@ -244,8 +244,15 @@ const Overview = () => {
         <Stat label="Paid to riders" icon={Bike} value={dash ?? nairaWhole(s?.revenue.paid_to_riders)} />
       </div>
 
-      {/* Who was active in the period */}
-      <div className="grid grid-cols-1 gap-3 xs:grid-cols-3">
+      {/* Orders, and who was active, in the period */}
+      <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Total orders"
+          icon={ShoppingBag}
+          value={dash ?? String(s?.transactions.count ?? 0)}
+          hint={s && `Paid orders · ${s.delivered_orders} delivered`}
+          to="/admin/orders"
+        />
         <Stat
           label="Active customers"
           icon={UserCheck}

@@ -4,8 +4,8 @@ import { addDays, startOfDay, startOfMonth, subDays, subMonths } from 'date-fns'
 export type PeriodPreset =
   | 'today' | 'last_7_days' | 'last_14_days' | 'this_month' | 'last_month' | 'last_3_months' | 'last_6_months' | 'all' | 'custom';
 
-// Every admin date filter starts on today
-export const DEFAULT_PERIOD: Period = { preset: 'today' };
+// Every admin date filter starts on this month
+export const DEFAULT_PERIOD: Period = { preset: 'this_month' };
 
 export interface Period {
   preset: PeriodPreset;
