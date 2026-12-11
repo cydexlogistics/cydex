@@ -109,6 +109,9 @@ const OrderDetail = () => {
   const isExpress = o.order_type === 'express';
   // A WhatsApp order logged by an admin after delivery (no customer account)
   const isManual = o.order_type === 'manual';
+  // A manual log picked up from a customer, not a vendor
+  const fromCustomer = isManual && !o.vendor_id;
+  const pickupPerson = (pickup ?? {}) as { name?: string; phone?: string };
   // Deliveries with a named recipient and no item list: rider requests, Cydex Express and manual logs
   const hasRecipient = isRequest || isExpress || isManual;
   const loggedBy = admin_actions.find((a) => a.action === 'log_manual_order');
@@ -238,7 +241,7 @@ const OrderDetail = () => {
                 <Person title="Customer" icon={User} person={customer}
                   extra={customer?.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>} />
               )}
-              {!isExpress && <Person title={isRequest ? 'Vendor (paid)' : 'Vendor'} icon={Store} person={vendor}
+              {!isExpress && !fromCustomer && <Person title={isRequest ? 'Vendor (paid)' : 'Vendor'} icon={Store} person={vendor}
                 extra={vendor?.verification_status && <Badge variant="outline" className="capitalize">{vendor.verification_status}</Badge>} />}
               <Person title="Rider" icon={Bike} person={rider}
                 extra={rider && (
@@ -256,8 +259,15 @@ const OrderDetail = () => {
               <div className="flex gap-2">
                 <Store className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Pickup ({isExpress ? customer?.name ?? 'sender' : vendor?.name ?? 'vendor'})</p>
+                  <p className="text-xs text-muted-foreground">
+                    Pickup ({isExpress ? customer?.name ?? 'sender' : fromCustomer ? `customer${pickupPerson.name ? `: ${pickupPerson.name}` : ''}` : vendor?.name ?? 'vendor'})
+                  </p>
                   <p className="break-words">{addressText(pickup) || 'No pickup address'}</p>
+                  {fromCustomer && pickupPerson.phone && (
+                    <a href={`tel:${pickupPerson.phone}`} className="flex items-center gap-1.5 text-xs text-primary hover:underline">
+                      <Phone className="h-3 w-3" /> {pickupPerson.phone}
+                    </a>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -339,7 +349,7 @@ const OrderDetail = () => {
                 </p>
                 {money && o.payment_status !== 'refunded' ? (
                   <>
-                    {(!hasRecipient || isManual) && <Row label="Vendor gets" value={naira(money.vendor_got)} />}
+                    {(!hasRecipient || (isManual && !fromCustomer)) && <Row label="Vendor gets" value={naira(money.vendor_got)} />}
                     <Row label="Rider gets" value={naira(money.rider_got)} />
                     <Row label="Cydex from customer" value={naira(money.cydex_from_customer)} />
                     <Row label="Cydex from vendor" value={naira(money.cydex_from_vendor)} />
@@ -349,7 +359,7 @@ const OrderDetail = () => {
                     {isManual && (
                       <div className="mt-3 space-y-1 rounded-md bg-muted p-2 text-xs">
                         <p className="flex items-center gap-1.5 font-medium"><Wallet className="h-3.5 w-3.5" /> Wallets</p>
-                        <p>Vendor: {o.manual_credit_vendor ? `${naira(money.vendor_got)} added to their wallet` : 'not credited (paid outside the app)'}</p>
+                        {!fromCustomer && <p>Vendor: {o.manual_credit_vendor ? `${naira(money.vendor_got)} added to their wallet` : 'not credited (paid outside the app)'}</p>}
                         <p>Rider: {o.manual_credit_rider ? `${naira(money.rider_got)} added to their wallet` : 'not credited (paid outside the app)'}</p>
                         <p className="text-muted-foreground">Only someone credited sees this order in the app.</p>
                       </div>

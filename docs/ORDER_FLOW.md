@@ -283,7 +283,7 @@ Migration [`20261013200000_express_and_requests.sql`](../supabase/migrations/202
 
 ## Manual orders (WhatsApp)
 
-Orders customers place on WhatsApp, delivered by a registered rider from a registered vendor, are logged by an admin afterwards (**Admin → Orders → Add order manually**) so they count in Cydex's orders and revenue. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql). Full details: [ADMIN.md → Manual orders](ADMIN.md#manual-orders-whatsapp).
+Orders customers place on WhatsApp, delivered by a registered rider from a registered vendor or picked up from a customer, are logged by an admin afterwards (**Admin → Orders → Add order manually**) so they count in Cydex's orders and revenue. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql). Full details: [ADMIN.md → Manual orders](ADMIN.md#manual-orders-whatsapp).
 
 - **Order type `manual`**, saved straight as `delivered` and `paid`, dated when it happened. It never goes through the statuses above: no rider alert, no handover codes, no status notifications, no settlement trigger. There's no customer account; the customer's phone (and name, if given) and the drop-off are kept in `delivery_address`, like a rider request.
 - **Money is typed by the admin:** the delivery fee (required), and optionally Cydex's commission from the rider, a service charge, the items value and Cydex's commission from the vendor. A `payment_holds` row (already `released`) records the split, so it counts in the Overview and Earnings like any order.

@@ -44,8 +44,9 @@ const Line = ({ label, value, strong }: { label: string; value: number; strong?:
 );
 
 // Admin: log an order that was taken on WhatsApp and already delivered, so it
-// counts in Cydex's orders and revenue. Nothing goes into anyone's wallet
-// unless ticked below.
+// counts in Cydex's orders and revenue. Picked up from a registered vendor, or
+// from a customer (no vendor: delivery fee and service charge only). Nothing
+// goes into anyone's wallet unless ticked below.
 const NewManualOrder = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -54,7 +55,11 @@ const NewManualOrder = () => {
 
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('12:00');
+  const [pickupFrom, setPickupFrom] = useState<'vendor' | 'customer'>('vendor');
   const [vendor, setVendor] = useState<PickedProfile | null>(null);
+  const [pickupLocation, setPickupLocation] = useState<PickedLocation | null>(null);
+  const [pickupName, setPickupName] = useState('');
+  const [pickupPhone, setPickupPhone] = useState('');
   const [rider, setRider] = useState<PickedProfile | null>(null);
   const [phone, setPhone] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -70,11 +75,13 @@ const NewManualOrder = () => {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const fromCustomer = pickupFrom === 'customer';
   const fee = amount(deliveryFee);
   const riderCut = amount(riderCommission);
   const charge = amount(serviceCharge);
-  const itemsValue = amount(items);
-  const vendorCut = amount(vendorCommission);
+  // No vendor, so nothing was bought through one: those fields are hidden and count as 0
+  const itemsValue = fromCustomer ? 0 : amount(items);
+  const vendorCut = fromCustomer ? 0 : amount(vendorCommission);
   const riderGets = fee - riderCut;
   const vendorGets = itemsValue - vendorCut;
   const total = itemsValue + fee + charge;
@@ -85,7 +92,10 @@ const NewManualOrder = () => {
 
   const problems = [
     !when || Number.isNaN(when.getTime()) ? 'Choose the date of the order' : when > new Date() ? 'The order date can’t be in the future' : null,
-    !vendor && 'Choose the vendor',
+    fromCustomer
+      ? !pickupLocation && 'Choose where the rider picked it up'
+      : !vendor && 'Choose the vendor',
+    fromCustomer && pickupPhone.trim() !== '' && !isValidPhone(pickupPhone) && 'Enter a valid pickup phone number, or leave it empty',
     !rider && 'Choose the rider',
     !isValidPhone(phone) && 'Enter the customer’s phone number',
     !location && 'Choose the delivery location',
@@ -98,28 +108,34 @@ const NewManualOrder = () => {
   const valid = problems.length === 0;
 
   // Nothing to credit means the box can't be ticked
-  const canCreditVendor = vendorGets > 0;
+  const canCreditVendor = !fromCustomer && vendorGets > 0;
   const canCreditRider = riderGets > 0;
   const vendorTicked = creditVendor && canCreditVendor;
   const riderTicked = creditRider && canCreditRider;
 
   const save = async () => {
-    if (!valid || !vendor || !rider || !location || !when) return;
+    if (!valid || !rider || !location || !when) return;
+    if (fromCustomer ? !pickupLocation : !vendor) return;
+    const from = fromCustomer
+      ? `picked up from ${pickupName.trim() || addressHeadline(pickupLocation!)}`
+      : `from ${vendor!.name}`;
     const wallets = [
-      vendorTicked && `${formatNaira(vendorGets)} goes into ${vendor.name}'s wallet`,
+      vendorTicked && `${formatNaira(vendorGets)} goes into ${vendor!.name}'s wallet`,
       riderTicked && `${formatNaira(riderGets)} goes into ${rider.name}'s wallet`,
     ].filter(Boolean);
     if (!(await confirm({
       title: 'Are you sure you want to log this order?',
-      description: `${formatNaira(total)} paid on ${format(when, 'd MMM yyyy, h:mm a')}, from ${vendor.name}, delivered by ${rider.name}. Cydex keeps ${formatNaira(cydex)}. ${
-        wallets.length ? `${wallets.join(' and ')}, and they're notified.` : 'Nothing goes into anyone’s wallet, and the vendor and rider won’t see it.'}`,
+      description: `${formatNaira(total)} paid on ${format(when, 'd MMM yyyy, h:mm a')}, ${from}, delivered by ${rider.name}. Cydex keeps ${formatNaira(cydex)}. ${
+        wallets.length ? `${wallets.join(' and ')}, and they're notified.`
+          : `Nothing goes into anyone’s wallet, and the ${fromCustomer ? 'rider' : 'vendor and rider'} won’t see it.`}`,
       confirmLabel: 'Yes, log it',
     }))) return;
 
     setSaving(true);
     const { data, error } = await supabase.rpc('admin_log_manual_order', {
       p_order_date: when.toISOString(),
-      p_vendor_id: vendor.id,
+      // No vendor for a customer pickup (the database function takes it as optional)
+      p_vendor_id: fromCustomer ? null : vendor!.id,
       p_rider_id: rider.id,
       p_location: { ...location, directions: directions.trim() || null },
       p_customer_phone: phone.trim(),
@@ -132,6 +148,11 @@ const NewManualOrder = () => {
       p_credit_vendor: vendorTicked,
       p_credit_rider: riderTicked,
       p_note: note.trim() || undefined,
+      ...(fromCustomer && {
+        p_pickup_location: { ...pickupLocation! },
+        p_pickup_name: pickupName.trim() || undefined,
+        p_pickup_phone: pickupPhone.trim() || undefined,
+      }),
     });
     setSaving(false);
     if (error) return toast.error(errorMessage(error, 'Could not log the order'));
@@ -145,7 +166,7 @@ const NewManualOrder = () => {
     <AdminPage
       title="Add order manually"
       icon={ClipboardPlus}
-      description="For an order taken on WhatsApp and already delivered. It counts in orders and revenue, marked as a manual log."
+      description="For an order taken on WhatsApp and already delivered, picked up from a vendor or a customer. It counts in orders and revenue, marked as a manual log."
     >
       <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
         <Link to="/admin/orders"><ArrowLeft className="mr-1 h-4 w-4" /> All orders</Link>
@@ -165,9 +186,49 @@ const NewManualOrder = () => {
                 <Input id="mo-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="mo-vendor">Vendor*</Label>
-                <ProfilePicker id="mo-vendor" role="vendor" value={vendor} onChange={setVendor} />
+                <Label>Picked up from*</Label>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Picked up from">
+                  {([
+                    { key: 'vendor', label: 'A vendor', hint: 'A registered vendor on Cydex' },
+                    { key: 'customer', label: 'A customer', hint: 'No vendor: collected from a person or place' },
+                  ] as const).map((o) => (
+                    <button key={o.key} type="button" role="radio" aria-checked={pickupFrom === o.key}
+                      onClick={() => setPickupFrom(o.key)}
+                      className={cn('rounded-md border p-3 text-left transition-colors',
+                        pickupFrom === o.key ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/60')}>
+                      <span className="block text-sm font-medium">{o.label}</span>
+                      <span className="block text-xs text-muted-foreground">{o.hint}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
+              {fromCustomer ? (
+                <>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Pickup location*</Label>
+                    <MapLocationPicker value={pickupLocation} onChange={setPickupLocation} />
+                    {pickupLocation && (
+                      <div className="rounded-md bg-muted p-2 text-sm">
+                        <p className="font-medium">{addressHeadline(pickupLocation)}</p>
+                        <p className="text-muted-foreground">{pickupLocation.formatted_address}</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="mo-pickup-name">Picked up from (name, optional)</Label>
+                    <Input id="mo-pickup-name" value={pickupName} maxLength={80} onChange={(e) => setPickupName(e.target.value)} placeholder="Who handed it over" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="mo-pickup-phone">Their phone number (optional)</Label>
+                    <Input id="mo-pickup-phone" type="tel" value={pickupPhone} onChange={(e) => setPickupPhone(e.target.value)} placeholder="e.g. 0803 123 4567" />
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="mo-vendor">Vendor*</Label>
+                  <ProfilePicker id="mo-vendor" role="vendor" value={vendor} onChange={setVendor} />
+                </div>
+              )}
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="mo-rider">Rider*</Label>
                 <ProfilePicker id="mo-rider" role="rider" value={rider} onChange={setRider} />
@@ -217,11 +278,15 @@ const NewManualOrder = () => {
                 hint="If Cydex took a cut of the delivery fee." />
               <Money id="mo-charge" label="Service charge from customer (₦)" value={serviceCharge} onChange={setServiceCharge}
                 hint="If Cydex charged the customer a service charge." />
-              <div className="hidden sm:block" />
-              <Money id="mo-items" label="Items value (₦)" value={items} onChange={setItems}
-                hint="If the customer paid for the items through Cydex. Leave empty if they paid the vendor directly." />
-              <Money id="mo-vendor-cut" label="Cydex commission from vendor (₦)" value={vendorCommission} onChange={setVendorCommission}
-                hint="If Cydex took a cut of the items." />
+              {!fromCustomer && (
+                <>
+                  <div className="hidden sm:block" />
+                  <Money id="mo-items" label="Items value (₦)" value={items} onChange={setItems}
+                    hint="If the customer paid for the items through Cydex. Leave empty if they paid the vendor directly." />
+                  <Money id="mo-vendor-cut" label="Cydex commission from vendor (₦)" value={vendorCommission} onChange={setVendorCommission}
+                    hint="If Cydex took a cut of the items." />
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -229,13 +294,14 @@ const NewManualOrder = () => {
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Wallets</CardTitle>
               <CardDescription>
-                Leave these unticked if the vendor and rider were already paid outside the app. Unticked, the order counts for
-                Cydex only and they don't see it.
+                {fromCustomer
+                  ? "Leave this unticked if the rider was already paid outside the app. Unticked, the order counts for Cydex only and they don't see it."
+                  : "Leave these unticked if the vendor and rider were already paid outside the app. Unticked, the order counts for Cydex only and they don't see it."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {([
-                {
+                !fromCustomer && {
                   key: 'vendor', who: vendor?.name ?? 'the vendor', checked: vendorTicked, can: canCreditVendor, amount: vendorGets, set: setCreditVendor,
                   off: 'Enter the items value to credit the vendor.',
                   on: 'Added to their wallet as a sale. They see the order in their Orders and wallet transactions, and are notified.',
@@ -245,7 +311,7 @@ const NewManualOrder = () => {
                   off: 'Enter the delivery fee to credit the rider.',
                   on: 'Added to their wallet as a delivery earning. They see the order in their deliveries and earnings, and are notified.',
                 },
-              ] as const).map((w) => (
+              ] as const).filter((w): w is Exclude<typeof w, false> => !!w).map((w) => (
                 <label key={w.key} htmlFor={`mo-credit-${w.key}`}
                   className={cn('flex items-start gap-3 rounded-md border p-3', w.can ? 'cursor-pointer' : 'opacity-60')}>
                   <Checkbox id={`mo-credit-${w.key}`} checked={w.checked} disabled={!w.can} onCheckedChange={(c) => w.set(c === true)} className="mt-0.5" />
@@ -263,8 +329,8 @@ const NewManualOrder = () => {
           <Card>
             <CardContent className="space-y-1.5 pt-6">
               <Label htmlFor="mo-note">Note (optional)</Label>
-              <Textarea id="mo-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 2 packs of jollof rice. Customer paid by transfer." />
-              <p className="text-xs text-muted-foreground">Shown on the order. The vendor and rider see it if it's credited to them.</p>
+              <Textarea id="mo-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={fromCustomer ? 'e.g. Parcel of documents. Customer paid by transfer.' : 'e.g. 2 packs of jollof rice. Customer paid by transfer.'} />
+              <p className="text-xs text-muted-foreground">Shown on the order. The {fromCustomer ? 'rider sees' : 'vendor and rider see'} it if it's credited to them.</p>
             </CardContent>
           </Card>
         </div>
@@ -280,7 +346,7 @@ const NewManualOrder = () => {
                 <Line label="Customer paid" value={total} strong />
               </div>
               <div>
-                {itemsValue > 0 && <Line label="Vendor gets" value={vendorGets} />}
+                {!fromCustomer && itemsValue > 0 && <Line label="Vendor gets" value={vendorGets} />}
                 <Line label="Rider gets" value={riderGets} />
                 <Line label="Cydex keeps" value={cydex} strong />
               </div>

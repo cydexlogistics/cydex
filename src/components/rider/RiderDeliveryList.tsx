@@ -29,7 +29,7 @@ const RiderDeliveryList = ({ items }: { items: RiderHistoryItem[] }) => {
                   )}
                 </div>
                 <p className="break-words text-xs text-muted-foreground">
-                  {o.vendor?.name || 'Vendor'}
+                  {o.vendor?.name || o.pickup_address?.name || (o.pickup_address ? 'Pickup' : 'Vendor')}
                   {dropOff && (
                     <>
                       {' '}<MapPin className="inline h-3 w-3" /> {dropOff}

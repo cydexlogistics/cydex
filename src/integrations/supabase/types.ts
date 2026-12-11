@@ -3518,9 +3518,10 @@ export type Database = {
       }
       admin_log_manual_order: {
         Args: {
-          p_order_date: string; p_vendor_id: string; p_rider_id: string; p_location: Json; p_customer_phone: string
+          p_order_date: string; p_vendor_id: string | null; p_rider_id: string; p_location: Json; p_customer_phone: string
           p_delivery_fee: number; p_rider_commission?: number; p_service_charge?: number; p_items_amount?: number
           p_vendor_commission?: number; p_credit_vendor?: boolean; p_credit_rider?: boolean; p_customer_name?: string; p_note?: string
+          p_pickup_location?: Json; p_pickup_name?: string; p_pickup_phone?: string
         }
         Returns: string
       }

@@ -285,14 +285,16 @@ Actions:
 
 ## Manual orders (WhatsApp)
 
-Most customers still order on WhatsApp. Those orders never pass through the app, so they were missing from the order count and revenue. **Admin → Orders → Add order manually** logs one after it's been delivered. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql).
+Most customers still order on WhatsApp. Those orders never pass through the app, so they were missing from the order count and revenue. **Admin → Orders → Add order manually** logs one after it's been delivered. Migration [`20261205100000_manual_orders.sql`](../supabase/migrations/20261205100000_manual_orders.sql); picking up from a customer instead of a vendor is in [`20261211100000_manual_order_customer_pickup.sql`](../supabase/migrations/20261211100000_manual_order_customer_pickup.sql).
 
 It's a new order type, **manual log** (`orders.order_type = 'manual'`), shown with a **Manual log** badge next to Rider request and Cydex Express, and as a **Manual logs** filter on Orders and Money → Earnings. It isn't a new order: it's saved already **delivered** and **paid**, so no rider is alerted, nobody gets the usual order-status notifications, and there's nothing to cancel or refund.
 
 | Field | |
 |---|---|
 | **Date of order** (and time, Nigerian time) | When it happened, today or earlier. It counts in that day's figures, not the day it was logged. Its order number carries that date too. |
-| **Vendor** | A registered vendor (search by name, email or phone) |
+| **Picked up from** | **A vendor** or **a customer**. Use a customer when there's no vendor, for example a customer asked Cydex to collect a parcel from them. |
+| **Vendor** (vendor pickup) | A registered vendor (search by name, email or phone) |
+| **Pickup location** (customer pickup) | Required, picked on the map. Optional name and phone of whoever handed it over. Shown as the pickup on the order page. |
 | **Rider** | A registered rider |
 | **Customer's phone number** | Required. The customer has no Cydex account. |
 | **Customer's name** | Optional |
@@ -300,13 +302,13 @@ It's a new order type, **manual log** (`orders.order_type = 'manual'`), shown wi
 | **Delivery fee** | Required. What the customer paid for delivery. With no commission, the rider gets all of it. |
 | **Cydex commission from rider** | Optional (₦0 today). Cydex's cut of the delivery fee. |
 | **Service charge from customer** | Optional (₦0 today) |
-| **Items value** | Optional. What the customer paid for the items through Cydex. Leave empty when they paid the vendor directly. |
-| **Cydex commission from vendor** | Optional. Cydex's cut of the items. |
+| **Items value** | Optional, vendor pickup only. What the customer paid for the items through Cydex. Leave empty when they paid the vendor directly. |
+| **Cydex commission from vendor** | Optional, vendor pickup only. Cydex's cut of the items. |
 | **Note** | Optional, e.g. what was delivered |
 
 All amounts are typed in naira, not percentages. A breakdown beside the form shows what the customer paid, what the vendor and rider got and what Cydex kept. The database checks it again (a commission can't be more than what it's taken from, and the date can't be in the future).
 
-**Wallets: off unless ticked.** Under **Wallets** there's one box for the vendor and one for the rider, both unticked by default:
+**Wallets: off unless ticked.** Under **Wallets** there's one box for the vendor and one for the rider, both unticked by default (a customer pickup has only the rider's):
 
 | | Unticked (default) | Ticked |
 |---|---|---|

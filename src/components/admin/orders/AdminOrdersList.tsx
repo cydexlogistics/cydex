@@ -129,7 +129,7 @@ const AdminOrdersList = () => {
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
                           {isManual
-                            ? `${o.vendor_name ?? 'Vendor'} → ${o.recipient_name ?? 'WhatsApp customer'}`
+                            ? `${o.vendor_name ?? 'Customer pickup'} → ${o.recipient_name ?? 'WhatsApp customer'}`
                             : isRequest || o.order_type === 'express'
                             ? `${(isRequest ? o.vendor_name : o.customer_name) ?? 'Sender'} → ${o.recipient_name ?? 'recipient'}`
                             : `${o.customer_name ?? 'Customer'} · ${o.vendor_name ?? 'Vendor'} · ${o.item_count} item${Number(o.item_count) === 1 ? '' : 's'}`}

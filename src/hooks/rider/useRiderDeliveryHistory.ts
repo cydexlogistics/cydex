@@ -11,6 +11,8 @@ export interface RiderHistoryItem {
   delivered_at: string | null;
   delivery_address: { street?: string; formatted_address?: string } | null;
   vendor: { name: string | null } | null;
+  /** Set when there's no vendor (Express, or a manual log picked up from a customer) */
+  pickup_address: { name?: string } | null;
   deliveries: { rider_earning: number | null }[];
 }
 
@@ -26,7 +28,7 @@ export const useRiderDeliveryHistory = (page: number, pageSize: number) => {
       const { data, count, error } = await supabase
         .from('orders')
         .select(
-          'id, order_number, status, order_type, created_at, delivered_at, delivery_address, vendor:profiles!orders_vendor_id_fkey(name), deliveries(rider_earning)',
+          'id, order_number, status, order_type, created_at, delivered_at, delivery_address, pickup_address, vendor:profiles!orders_vendor_id_fkey(name), deliveries(rider_earning)',
           { count: 'exact' },
         )
         .eq('rider_id', user!.id)
