@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
@@ -13,6 +14,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import PlatformMetrics from '@/components/admin/metrics/PlatformMetrics';
 import { supabase } from '@/integrations/supabase/client';
 import { DEFAULT_PERIOD, type Period } from '@/lib/adminPeriod';
 import { formatDuration, metricsRanges, percentChange, type MetricsRanges } from '@/lib/metricsPeriod';
@@ -62,13 +65,19 @@ const comparisonText = (period: Period, ranges: MetricsRanges) => {
   return `Changes compare with ${what}, in full (not scaled to how much of this period has passed). Nigerian time.`;
 };
 
+const TABS = ['overview', 'behaviour'] as const;
+type Tab = (typeof TABS)[number];
+
 const Metrics = () => {
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const ranges = metricsRanges(period);
+  // Overview (orders, sign-ups, vehicles) first; Behaviour is the app-use metrics
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'overview';
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['admin-metrics', ranges?.current.start, ranges?.current.end],
-    enabled: !!ranges,
+    enabled: !!ranges && tab === 'behaviour',
     placeholderData: (previous) => previous,
     staleTime: 60_000,
     queryFn: async () => {
@@ -98,8 +107,16 @@ const Metrics = () => {
       description={ranges ? comparisonText(period, ranges) : 'Pick a start and end date.'}
       actions={<PeriodFilter value={period} onChange={setPeriod} />}
     >
+      <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="behaviour">Behaviour</TabsTrigger>
+        </TabsList>
+      </Tabs>
       {!ranges ? (
         <EmptyState icon={CalendarRange} title="Pick a date range" text="Choose both a start and an end date to see metrics for a custom range." />
+      ) : tab === 'overview' ? (
+        <PlatformMetrics ranges={ranges} />
       ) : isError ? (
         <Card className="border-destructive/40">
           <CardContent className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">

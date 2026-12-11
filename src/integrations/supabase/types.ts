@@ -3578,6 +3578,10 @@ export type Database = {
         Args: { p_plan_id: string }
         Returns: number
       }
+      admin_platform_metrics: {
+        Args: { p_end: string; p_start?: string; p_prev_start?: string; p_prev_end?: string }
+        Returns: Json
+      }
       admin_metrics: {
         Args: {
           p_end: string

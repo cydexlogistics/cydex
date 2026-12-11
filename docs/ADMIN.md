@@ -11,7 +11,7 @@ Before an action runs, the admin is asked **"Are you sure…?"**. Actions that a
 | Page | What it's for |
 |---|---|
 | **Overview** | A To do list, money for a chosen period, a chart, live numbers and stuck orders. See below. |
-| **Metrics** | App opens, peak hours, active vs onboarded users, retention, order fulfilment and speed, for a chosen period compared with the one before. See below. |
+| **Metrics** | Two tabs, for a chosen period compared with the one before. **Overview**: orders (paid, pending, delivered), orders by type, sign-ups and verifications, and vehicles used. **Behaviour**: app opens, peak hours, active vs onboarded users, retention, order fulfilment and speed. See below. |
 | **Orders** | Every customer order, rider request, Cydex Express and **manual log** (a WhatsApp order an admin added). Search by order number, customer, vendor, rider or recipient, and filter by status and type. Open an order for its full details and the support actions. **Add order manually** logs a WhatsApp order: see [Manual orders](#manual-orders-whatsapp). |
 | **Money** | Six tabs: Earnings (the per-order breakdown), Withdrawals (approve or reject), Wallets, Held funds, Customer payments and Rewards (every reward given out). |
 | **Users** | Everyone, with their role, status and verification. Open a person's full details, edit a name or phone, suspend or reinstate customers, register a vendor or rider, and invite or remove admins. |
@@ -61,7 +61,22 @@ Lists show 10 rows per page, here and across the app (`PAGE_SIZE` in [`src/lib/p
 
 ## Metrics
 
-**Admin → Metrics** (`/admin/metrics`). Migration [`20261113000000_app_sessions_and_metrics.sql`](../supabase/migrations/20261113000000_app_sessions_and_metrics.sql). Every figure is worked out by `admin_metrics()`; the date windows (Nigerian time) and the period each is compared with come from [`src/lib/metricsPeriod.ts`](../src/lib/metricsPeriod.ts).
+**Admin → Metrics** (`/admin/metrics`) has two tabs, both using the same period filter.
+
+### Overview tab
+
+Opens first (`/admin/metrics?tab=overview`). Worked out by `admin_platform_metrics()`, migration [`20261211200000_platform_metrics.sql`](../supabase/migrations/20261211200000_platform_metrics.sql); page [`PlatformMetrics.tsx`](../src/components/admin/metrics/PlatformMetrics.tsx). Badges compare with the previous period, as on the Behaviour tab.
+
+| Section | What it shows |
+|---|---|
+| **Orders** | Orders placed in the period (a manual log on the date the order happened): placed, **paid** (including ones refunded later), **pending payment** (started, not paid), **delivered**, cancelled (or rejected by the vendor) and refunded. For pending, cancelled and refunded, a fall shows green. |
+| **Orders by type** | The orders placed, split into **Direct orders** (customers in the app), **Manual logs** (WhatsApp), **Cydex Express** and **Rider requests**, each with how many were paid and delivered and its share of all orders |
+| **Users onboarded** | Customers, vendors and riders who signed up in the period, and how many of them are verified now: vendors and riders through Verifications (with how many are waiting for review), customers once they confirm their email |
+| **Vehicles used** | Orders delivered in the period by the rider's vehicle at the time (walking, bicycle, e-bike, motorcycle, car), with each one's share and how many riders used it |
+
+### Behaviour tab
+
+`/admin/metrics?tab=behaviour`. Migration [`20261113000000_app_sessions_and_metrics.sql`](../supabase/migrations/20261113000000_app_sessions_and_metrics.sql). Every figure is worked out by `admin_metrics()`; the date windows (Nigerian time) and the period each is compared with come from [`src/lib/metricsPeriod.ts`](../src/lib/metricsPeriod.ts).
 
 - **App opens** are recorded in `app_sessions`. Each signed-in customer, rider or vendor calls `track_app_open()` when the app starts, comes back to the foreground, and every few minutes while open ([`AppOpenTracker.tsx`](../src/components/AppOpenTracker.tsx)); a gap of 30 minutes or more starts a new open. Admins aren't tracked, and there's no data from before this went live (the page says when tracking started).
 - **Period filter:** the same choices as the Overview. Each card has a badge comparing it with the previous period of the same length (none for All time). Which way is "good" for each badge is set in [`metricConfig.ts`](../src/components/admin/metrics/metricConfig.ts).
