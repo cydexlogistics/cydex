@@ -33,6 +33,14 @@ Every user has two switches. Customers find them in Profile → Preferences, ven
 
 A push that can't be sent never blocks the notification itself.
 
+### Mobile apps
+
+The Cydex Rider, Vendor and Customer apps (the `cydex-mobile` repo) use the Expo push service instead of Web Push.
+
+1. **Turning push on:** the app asks the phone's permission, gets an Expo push token and saves it with `register_push_token`. That stores it in `mobile_push_tokens` (one row per app install, moved to whoever signs in on that phone) and turns push on for the account. Logging out removes the phone's token.
+2. **Sending:** the same triggers call `send-push`, which sends to the user's browsers and phones together, at the loudness in [Sound → Mobile apps](#mobile-apps-1). Tokens the Expo service reports as `DeviceNotRegistered` (the app was uninstalled) are removed.
+3. **Tapping it:** the push carries `type`, `order_id` and `notification_id` (or `chat_id` for support), and the app opens the matching screen.
+
 **Announcements:** admins can send their own notifications and emails to customers, vendors or riders, everywhere or near a place, from **Admin → Broadcasts** ([ADMIN.md → Broadcasts](ADMIN.md#broadcasts)). They arrive like any other notification and respect the same two switches.
 
 ### Badge on the app icon
@@ -48,7 +56,25 @@ The installed app's icon shows the number of unread notifications. It's set whil
   - **Admins:** withdrawal to approve, verification to review
 
   Browsers only allow sound after the person has tapped the page once, so there's no chime before then. The push notification shown at the same time is silent, so there's no double sound.
-- **App closed:** the phone plays its **own** notification sound. Browsers don't let a website choose the sound; a custom one needs a native app. Android also vibrates: a longer pattern for urgent ones, which stay on screen until tapped. iPhones ignore vibration and use their own settings.
+- **App closed:** the phone plays its **own** notification sound. Browsers don't let a website choose the sound; the mobile apps have their own (below). Android also vibrates: a longer pattern for urgent ones, which stay on screen until tapped. iPhones ignore vibration and use their own settings.
+### Mobile apps
+
+The apps have their own sounds, so they can be much louder than the web. The three levels are in `send-push` and in the app's `src/features/notifications/alert-levels.ts`; keep them in step. The sound files are made by the app's `scripts/make-sounds.py` from the same beeps as the web.
+
+| Level | Types | Sound | Android | iPhone |
+|---|---|---|---|---|
+| **New order** | `order_nearby`, `incoming_order`, `assigned_by_admin` (riders), `new_order` (vendors) | The web's alarm, **20 seconds** (`order_alert.wav`) | "New orders" channel on the **alarm** stream, so it plays at alarm volume even with notification sounds turned down. Buzzes for the 20 seconds. | Time-sensitive, so it breaks through Focus modes |
+| **Urgent** | `rider_arrived`, `rider_at_vendor`, `rider_at_pickup`, `support_message` | 5-second alarm (`alert.wav`) | "Needs attention now" channel | Time-sensitive |
+| **Everything else** | | Short chime (`chime.wav`) | "Updates" channel | Normal |
+
+- **Stops when the app is opened:** a new-order alert keeps ringing for up to 20 seconds. Tapping it, or opening the app any other way, clears it from the notification shade, which stops the sound.
+- **Never stale:** new-order pushes expire after 5 minutes, so a phone that was off or out of signal doesn't ring later for an order that's already gone.
+- **App open:** the app plays the same sounds itself (the system's are off while it's open), whether or not push is on for that phone. A new order's pop-up stays up and rings for the 20 seconds until it's tapped (opens the order) or closed with ✕. This plays even with the iPhone's silent switch on, at media volume.
+- **Limits:**
+  - **Silent switch (iPhone, app closed):** iPhones mute notification sounds when the switch is on silent. Only Apple's **Critical Alerts** ignore it, and they need Apple's approval for the app.
+  - **Do Not Disturb (Android):** the "New orders" channel asks to override it, but Android only allows that once the person turns on **Override Do Not Disturb** for the channel in the phone's settings.
+  - **Changing a sound later:** on Android a channel keeps the sound it was created with, so a new sound needs a new channel id, in both the app and `send-push`.
+
 - **No sound?** Check the phone isn't on silent or Do Not Disturb, and that Cydex's notifications aren't muted in the phone's settings (Android: Settings → Apps → Cydex or Chrome → Notifications; iPhone: Settings → Notifications → Cydex).
 
 ## Support chat

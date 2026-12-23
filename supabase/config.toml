@@ -18,3 +18,7 @@ verify_jwt = false
 # pg_cron for the 10-minute status sweep (checked with x-cron-secret)
 [functions.squad-payout]
 verify_jwt = false
+
+# Google address lookups for the mobile apps; signed-in users only (Supabase checks the login)
+[functions.places]
+verify_jwt = true

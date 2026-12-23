@@ -86,6 +86,7 @@ Supabase dashboard → **Authentication**.
     - `https://<domain>/auth?confirmed=1`: sign-up confirmation (the link lands on the login page, which asks them to log in)
     - `https://<domain>/auth/set-password`: password reset **and admin invites**
     - While testing, also `http://localhost:8080/auth?confirmed=1` and `http://localhost:8080/auth/set-password`
+    - The mobile apps: `cydexrider://auth`, `cydexvendor://auth` and `cydex://auth`. The templates below show a 6-digit code instead of a link when one of these is the redirect.
 - [ ] **Sign In / Providers → Email:** **Confirm email** on.
 - [ ] **Emails → SMTP Settings:** add Brevo's SMTP details (Brevo → SMTP & API → SMTP). Supabase's built-in email only sends a few messages per hour, which isn't enough for real users.
   - Host `smtp-relay.brevo.com`, port `587`
@@ -93,8 +94,8 @@ Supabase dashboard → **Authentication**.
   - Password: a Brevo **SMTP key** (generate one there; it's different from the API key)
   - Sender: `Cydex <hello@your-domain>`
 - [ ] **Emails → Templates:** brand these with Cydex's name and colours:
-  - **Confirm signup**
-  - **Reset password:** the link opens the Set password page, then they log in with the new password
+  - **Confirm signup:** paste [supabase/templates/confirm-signup.html](../supabase/templates/confirm-signup.html). Subject: "Confirm your Cydex email". Web sign-ups get the link; mobile sign-ups get a 6-digit code.
+  - **Reset password:** paste [supabase/templates/reset-password.html](../supabase/templates/reset-password.html). Subject: "Reset your Cydex password". On the web the link opens the Set password page, then they log in with the new password; in the mobile apps they enter the code.
   - **Invite user:** sent when an admin invites another admin. Suggested subject: "You've been invited to the Cydex admin team"
 - [ ] **Attack Protection:** turn on **leaked password protection**.
 - [ ] **Advisors:** run the **Security Advisor** and **Performance Advisor**, and fix anything marked error or warning.
@@ -116,6 +117,7 @@ Supabase dashboard → **Edge Functions → Secrets**, or `supabase secrets set 
 | [ ] `VAPID_PUBLIC_KEY` | From `npx web-push generate-vapid-keys` | `send-push` |
 | [ ] `VAPID_PRIVATE_KEY` | Same command (keep it secret) | `send-push` |
 | [ ] `VAPID_SUBJECT` | `mailto:hello@your-domain` | `send-push` |
+| [ ] `EXPO_ACCESS_TOKEN` | Optional. Only if "Enhanced security for push" is on in the Expo project | `send-push` (mobile apps) |
 
 Generate **new** VAPID keys for production. Phones that allowed notifications on the test project have to allow them again.
 

@@ -1,6 +1,9 @@
 // Customer payments through Squad, called from the app (signed-in customer).
-//   { action: 'initiate', order_number }  -> { checkout_url }
+//   { action: 'initiate', order_number, return_url? }  -> { checkout_url, transaction_ref }
 //     Starts a Squad checkout for what the payer's wallet didn't cover.
+//     return_url: the mobile apps' own link (cydex://, cydexvendor://) to come
+//     back to after paying; any other value is ignored. The apps also verify
+//     with transaction_ref when the payment browser closes.
 //     order_number is an order's number (customer order, Cydex Express, or a
 //     vendor's rider request) or a batch number (BAT-...: every unpaid stop
 //     of a vendor's batch, in one payment).
@@ -11,6 +14,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   adminClient, confirmPayment, corsHeaders, json, newReference, orderNumberFromReference, squadApiUrl, squadSecret,
 } from '../_shared/squad.ts';
+
+// The customer and vendor apps' links (app.config.ts schemes)
+const APP_RETURN = /^(cydex|cydexvendor):\/\/[A-Za-z0-9\-._~\/?=&%]*$/;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -65,7 +71,10 @@ Deno.serve(async (req) => {
     }
     const number = batch ? batch.batch_number : order!.order_number;
 
-    // Squad sends the customer back here after paying
+    // Squad sends the customer back here after paying. The mobile apps pass
+    // their own link; only their schemes are accepted, never a web address.
+    const returnUrl = typeof body.return_url === 'string' && APP_RETURN.test(body.return_url) ? body.return_url : null;
+    const reference = newReference(number);
     const origin = req.headers.get('Origin') || Deno.env.get('APP_URL') || 'http://localhost:8080';
     const res = await fetch(`${squadApiUrl()}/transaction/initiate`, {
       method: 'POST',
@@ -76,11 +85,11 @@ Deno.serve(async (req) => {
         email: user.email,
         currency: 'NGN',
         initiate_type: 'inline',
-        transaction_ref: newReference(number),
-        callback_url: batch ? `${origin}/vendor/rider-requests?batch=${batch.id}`
+        transaction_ref: reference,
+        callback_url: returnUrl ?? (batch ? `${origin}/vendor/rider-requests?batch=${batch.id}`
           : isRiderRequest ? `${origin}/vendor/rider-requests/${order!.id}`
             : order!.order_type === 'express' ? `${origin}/customer/orders/${order!.id}`
-              : `${origin}/customer/order-confirmation?order=${encodeURIComponent(order!.order_number)}`,
+              : `${origin}/customer/order-confirmation?order=${encodeURIComponent(order!.order_number)}`),
         customer_name: user.user_metadata?.name,
         payment_channels: ['card', 'bank', 'ussd', 'transfer'],
         metadata: { order_number: number, customer_id: user.id },
@@ -90,7 +99,7 @@ Deno.serve(async (req) => {
     if (!res.ok || squad?.status !== 200 || !squad?.data?.checkout_url) {
       return json({ error: squad?.message || 'Could not start the payment' }, 502);
     }
-    return json({ checkout_url: squad.data.checkout_url });
+    return json({ checkout_url: squad.data.checkout_url, transaction_ref: reference });
   } catch (e) {
     console.error(e);
     return json({ error: e instanceof Error ? e.message : 'Payment error' }, 500);

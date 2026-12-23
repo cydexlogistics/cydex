@@ -1067,6 +1067,36 @@ export type Database = {
         }
         Relationships: []
       }
+      mobile_push_tokens: {
+        Row: {
+          id: string
+          profile_id: string
+          token: string
+          app: string
+          platform: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          profile_id: string
+          token: string
+          app: string
+          platform: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          profile_id?: string
+          token?: string
+          app?: string
+          platform?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           id: string
@@ -3457,6 +3487,10 @@ export type Database = {
       }
       support_mark_read: {
         Args: { p_chat_id: string }
+        Returns: undefined
+      }
+      register_push_token: {
+        Args: { p_token: string; p_app: string; p_platform: string }
         Returns: undefined
       }
       support_unread_count: {

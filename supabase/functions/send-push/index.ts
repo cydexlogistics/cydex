@@ -1,10 +1,13 @@
-// Sends a browser push to the user's devices for one notification, or for one
-// support chat message. Called by the database (push_new_notification and
+// Sends a push to the user's devices for one notification, or for one support
+// chat message: browsers through Web Push (push_subscriptions) and the mobile
+// apps through the Expo push service (mobile_push_tokens). Called by the database (push_new_notification and
 // push_new_support_message triggers, via pg_net) with { notification_id } or
 // { support_message_id }. It trusts nothing else in the request: it reads the
 // row itself, only sends to the recipients' own subscriptions, and only once
 // (push_sent_at), so it needs no secret.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...)
+// Optional: EXPO_ACCESS_TOKEN, only if "Enhanced security for push" is on in
+// the Expo project (expo.dev → project → Credentials)
 import webpush from 'npm:web-push@3.6.7';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { adminClient } from '../_shared/squad.ts';
@@ -42,6 +45,79 @@ const sendToDevices = async (db: SupabaseClient, subs: { id: string; endpoint: s
   return sent;
 };
 
+type Phone = { id: string; token: string };
+type PhoneMessage = {
+  title: string;
+  body: string;
+  /** Read by the app to open the right screen (see the app's notificationLink) */
+  data: Record<string, unknown>;
+  badge?: number;
+  /** How loudly the phone alerts: see PHONE_ALERTS */
+  type?: string;
+};
+
+// How loudly each notification alerts on the phone. Keep in step with the
+// app (cydex-mobile src/features/notifications/alert-levels.ts and alerts.ts):
+// the channel ids and sound files are defined there, and a channel or sound
+// the app doesn't have means Android shows nothing.
+//   order   a new order: 20-second alarm on Android's alarm stream until the app
+//           is opened; iPhone time-sensitive. Short ttl, so a stale order never rings.
+//   urgent  needs attention now: 5-second alarm
+const ORDER_ALERT_TYPES = new Set(['order_nearby', 'incoming_order', 'assigned_by_admin', 'new_order']);
+const URGENT_TYPES = new Set(['rider_arrived', 'rider_at_vendor', 'rider_at_pickup', 'support_message']);
+const PHONE_ALERTS = {
+  order: { channelId: 'order-alert', sound: 'order_alert.wav', priority: 'high', interruptionLevel: 'time-sensitive', ttl: 300 },
+  urgent: { channelId: 'alert', sound: 'alert.wav', priority: 'high', interruptionLevel: 'time-sensitive' },
+  normal: { channelId: 'updates', sound: 'chime.wav', priority: 'default' },
+} as const;
+const phoneAlert = (type?: string) =>
+  PHONE_ALERTS[type && ORDER_ALERT_TYPES.has(type) ? 'order' : type && URGENT_TYPES.has(type) ? 'urgent' : 'normal'];
+
+// Sends one message to each phone through the Expo push service, removing
+// tokens whose app was uninstalled. 100 messages per request at most.
+const sendToPhones = async (db: SupabaseClient, phones: Phone[], m: PhoneMessage) => {
+  if (!phones.length) return 0;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  const accessToken = Deno.env.get('EXPO_ACCESS_TOKEN');
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  let sent = 0;
+  for (let i = 0; i < phones.length; i += 100) {
+    const batch = phones.slice(i, i + 100);
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(batch.map((p) => ({
+          to: p.token,
+          title: m.title,
+          body: m.body,
+          data: m.data,
+          ...phoneAlert(m.type),
+          ...(m.badge !== undefined ? { badge: m.badge } : {}),
+        }))),
+      });
+      const result = await res.json().catch(() => null) as
+        { data?: { status: string; details?: { error?: string } }[] } | null;
+      if (!res.ok || !result?.data) {
+        console.error('send-push expo', res.status, JSON.stringify(result)?.slice(0, 200));
+        continue;
+      }
+      const gone: string[] = [];
+      result.data.forEach((ticket, j) => {
+        if (ticket.status === 'ok') sent++;
+        // The app was uninstalled or the token is no longer valid
+        else if (ticket.details?.error === 'DeviceNotRegistered') gone.push(batch[j].id);
+        else console.error('send-push expo ticket', ticket.details?.error);
+      });
+      if (gone.length) await db.from('mobile_push_tokens').delete().in('id', gone);
+    } catch (e) {
+      console.error('send-push expo', (e as Error).message);
+    }
+  }
+  return sent;
+};
+
 const sendNotification = async (db: SupabaseClient, notificationId: string) => {
   const { data: n } = await db
     .from('notifications')
@@ -59,12 +135,13 @@ const sendNotification = async (db: SupabaseClient, notificationId: string) => {
     .select('id');
   if (!claimed?.length) return ok({ skipped: true });
 
-  const [{ data: settings }, { data: subs }, { data: profile }] = await Promise.all([
+  const [{ data: settings }, { data: subs }, { data: phones }, { data: profile }] = await Promise.all([
     db.from('notification_settings').select('push_enabled').eq('profile_id', n.user_id).maybeSingle(),
     db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('profile_id', n.user_id),
+    db.from('mobile_push_tokens').select('id, token').eq('profile_id', n.user_id),
     db.from('profiles').select('role').eq('id', n.user_id).maybeSingle(),
   ]);
-  if (!settings?.push_enabled || !subs?.length) return ok({ sent: 0 });
+  if (!settings?.push_enabled || (!subs?.length && !phones?.length)) return ok({ sent: 0 });
 
   const role = String(profile?.role ?? '').toLowerCase();
   const orderId = (n.metadata as { order_id?: string } | null)?.order_id;
@@ -79,7 +156,17 @@ const sendNotification = async (db: SupabaseClient, notificationId: string) => {
     .select('id', { count: 'exact', head: true }).eq('user_id', n.user_id).eq('is_read', false);
   const payload = JSON.stringify({ title: n.title, body: n.message, url, tag: n.id, type: n.type, unread: unread ?? 1 });
 
-  return ok({ sent: await sendToDevices(db, subs, payload) });
+  const [web, mobile] = await Promise.all([
+    subs?.length ? sendToDevices(db, subs, payload) : 0,
+    sendToPhones(db, phones ?? [], {
+      title: n.title,
+      body: n.message,
+      data: { notification_id: n.id, type: n.type, order_id: orderId ?? null },
+      badge: unread ?? 1,
+      type: n.type,
+    }),
+  ]);
+  return ok({ sent: web + mobile });
 };
 
 // Support chat messages never go in notifications (so they stay off the
@@ -108,9 +195,10 @@ const sendSupportMessage = async (db: SupabaseClient, messageId: string) => {
   if (!ids.length) return ok({ sent: 0 });
 
   const chat = m.support_chats as unknown as { user_id: string; user_role: string };
-  const [{ data: settings }, { data: subs }, { data: people }] = await Promise.all([
+  const [{ data: settings }, { data: subs }, { data: phones }, { data: people }] = await Promise.all([
     db.from('notification_settings').select('profile_id').in('profile_id', ids).eq('push_enabled', true),
     db.from('push_subscriptions').select('id, profile_id, endpoint, p256dh, auth').in('profile_id', ids),
+    db.from('mobile_push_tokens').select('id, profile_id, token').in('profile_id', ids),
     db.from('profiles').select('id, name').in('id', [chat.user_id, m.sender_id, m.admin_id].filter(Boolean)),
   ]);
   const pushOn = new Set((settings ?? []).map((s) => s.profile_id));
@@ -136,7 +224,13 @@ const sendSupportMessage = async (db: SupabaseClient, messageId: string) => {
   const payload = JSON.stringify({ ...message, url, tag: `support-${m.chat_id}`, type: 'support_message' });
 
   const devices = (subs ?? []).filter((s) => pushOn.has(s.profile_id));
-  return ok({ sent: await sendToDevices(db, devices, payload) });
+  // Admins only use the web; the mobile apps open their Support screen
+  const phonesOn = (phones ?? []).filter((p) => pushOn.has(p.profile_id));
+  const [web, mobile] = await Promise.all([
+    devices.length ? sendToDevices(db, devices, payload) : 0,
+    sendToPhones(db, phonesOn, { ...message, type: 'support_message', data: { type: 'support_message', chat_id: m.chat_id } }),
+  ]);
+  return ok({ sent: web + mobile });
 };
 
 Deno.serve(async (req) => {
